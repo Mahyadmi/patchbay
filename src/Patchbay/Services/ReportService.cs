@@ -39,15 +39,15 @@ public sealed class ReportService(Db db, SettingsService settings, TimeProvider 
         """);
 
     public Totals Period(int days) => db.First<Totals>("""
-        SELECT (SELECT COUNT(*) FROM tickets WHERE created_at >= @since) AS opened,
+        SELECT (SELECT COUNT(*) FROM tickets WHERE created_at >= @since AND merged_into_id IS NULL) AS opened,
                COUNT(*) AS resolved, COALESCE(SUM(resolved_at <= due_at), 0) AS on_time, AVG(rating) AS rating, COUNT(rating) AS rated
-        FROM tickets WHERE resolved_at >= @since
+        FROM tickets WHERE resolved_at >= @since AND merged_into_id IS NULL
         """, new { since = Since(days) })!;
 
     public List<DayCount> Daily(int days)
     {
         var since = Since(days);
-        Dictionary<DateOnly, int> CountBy(string column) => db.Query<DateTime>($"SELECT {column} FROM tickets WHERE {column} >= @since", new { since })
+        Dictionary<DateOnly, int> CountBy(string column) => db.Query<DateTime>($"SELECT {column} FROM tickets WHERE {column} >= @since AND merged_into_id IS NULL", new { since })
             .GroupBy(d => DateOnly.FromDateTime(d.ToLocalTime())).ToDictionary(g => g.Key, g => g.Count());
         var (opened, resolved) = (CountBy("created_at"), CountBy("resolved_at"));
         var first = DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(1 - days);
@@ -63,10 +63,10 @@ public sealed class ReportService(Db db, SettingsService settings, TimeProvider 
     public List<AgentRow> ByAgent(int days) => db.Query<AgentRow>("""
         SELECT u.name,
             (SELECT COUNT(*) FROM tickets t WHERE t.assignee_id = u.id AND t.status IN ('New','InProgress','Waiting')) AS open,
-            (SELECT COUNT(*) FROM tickets t WHERE t.assignee_id = u.id AND t.resolved_at >= @since) AS resolved,
-            (SELECT COUNT(*) FROM tickets t WHERE t.assignee_id = u.id AND t.resolved_at >= @since AND t.resolved_at <= t.due_at) AS on_time,
+            (SELECT COUNT(*) FROM tickets t WHERE t.assignee_id = u.id AND t.resolved_at >= @since AND t.merged_into_id IS NULL) AS resolved,
+            (SELECT COUNT(*) FROM tickets t WHERE t.assignee_id = u.id AND t.resolved_at >= @since AND t.merged_into_id IS NULL AND t.resolved_at <= t.due_at) AS on_time,
             (SELECT COALESCE(SUM(minutes_spent), 0) FROM ticket_events e WHERE e.user_id = u.id AND e.created_at >= @since) AS minutes,
-            (SELECT AVG(rating) FROM tickets t WHERE t.assignee_id = u.id AND t.resolved_at >= @since) AS rating
+            (SELECT AVG(rating) FROM tickets t WHERE t.assignee_id = u.id AND t.resolved_at >= @since AND t.merged_into_id IS NULL) AS rating
         FROM users u WHERE u.is_active = 1 AND u.role IN ('Agent','Admin') ORDER BY resolved DESC, u.name
         """, new { since = Since(days) });
 

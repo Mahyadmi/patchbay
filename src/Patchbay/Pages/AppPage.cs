@@ -18,10 +18,10 @@ public abstract class AppPage(CurrentUser me) : PageModel
     /// Does the work and then redirects, so refreshing the page never repeats it.
     /// If a rule is broken, the person sees why.
     /// </summary>
-    protected IActionResult Do(Action work, string done, string url)
+    protected IActionResult Do(Action work, string done, string url, string? urlIfRefused = null)
     {
         try { work(); Toast(done); }
-        catch (RuleException e) { Toast(e.Message, true); }
+        catch (RuleException e) { Toast(e.Message, true); return LocalRedirect(urlIfRefused ?? url); }
         return LocalRedirect(url);
     }
 }

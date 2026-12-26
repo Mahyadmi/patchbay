@@ -8,6 +8,7 @@ else
 <form method="post" asp-page-handler="Details" class="card stack"><h2>Details</h2>
     <label class="field"><span>Name</span><input name="name" value="@u.Name" required maxlength="100"></label>
     <label class="field"><span>Department</span><input name="department" value="@u.Department" maxlength="60"></label>
+    @if (Model.EmailIsOn) { <label class="check"><input type="checkbox" name="emails" value="true" checked="@u.EmailNotifications"> Email me when my tickets change</label> }
     <p class="muted">@u.Email. Ask an admin to change your email or role.</p>
     <div class="actions"><button class="button primary">Save profile</button></div></form>
 }

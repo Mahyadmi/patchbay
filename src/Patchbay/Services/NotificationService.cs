@@ -24,7 +24,7 @@ public sealed class LiveUpdates
     }
 }
 
-public sealed class NotificationService(Db db, DataPaths workspace, LiveUpdates live, TimeProvider clock)
+public sealed class NotificationService(Db db, DataPaths workspace, LiveUpdates live, TimeProvider clock, EmailOptions email)
 {
     public void Send(IEnumerable<long?> to, long? except, string text, string url)
     {
@@ -33,8 +33,22 @@ public sealed class NotificationService(Db db, DataPaths workspace, LiveUpdates 
             db.Insert("INSERT INTO notifications (user_id, text, url, created_at) VALUES (@userId, @text, @url, @now)",
                 new { userId, text, url, now = clock.GetUtcNow().UtcDateTime });
             live.Push(workspace, userId, text);
+            if (email.IsOn) QueueEmail(userId, text, url);
         }
     }
+
+    /// <summary>
+    /// Emails wait in the database and are sent by a background worker. They are saved together with
+    /// the change that caused them, so a slow or broken mail server never blocks or loses anything.
+    /// </summary>
+    private void QueueEmail(long userId, string text, string url) => db.Execute("""
+        INSERT INTO outbox (to_address, subject, body, next_try_at)
+        SELECT email, @subject, @body, @now FROM users WHERE id = @userId AND is_active = 1 AND email_notifications = 1
+        """, new
+    {
+        userId, subject = text.ReplaceLineEndings(" "), now = clock.GetUtcNow().UtcDateTime,
+        body = $"{text}\n\nOpen it here: {email.SiteUrl.TrimEnd('/')}{url}\n\nTo stop these emails, open your profile in Patchbay."
+    });
 
     public int Unread(long userId) => (int)db.Count("SELECT COUNT(*) FROM notifications WHERE user_id = @userId AND is_read = 0", new { userId });
 

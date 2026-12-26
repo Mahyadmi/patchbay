@@ -212,6 +212,7 @@ public sealed class TicketService(Db db, SettingsService settings, NotificationS
                 closed_at = CASE WHEN @to = 'Closed' THEN @now END,
                 responded_at = CASE WHEN @to = 'Resolved' THEN COALESCE(responded_at, @now) ELSE responded_at END,
                 resolution = CASE WHEN @to = 'Resolved' THEN @resolution WHEN @to = 'Closed' THEN resolution ELSE '' END,
+                merged_into_id = CASE WHEN @to = 'Closed' THEN merged_into_id END,
                 overdue_alerted = CASE WHEN @due > @now THEN 0 ELSE overdue_alerted END
             WHERE id = @id
             """, new { id = t.Id, to, due, now, resolution = resolution?.Trim() ?? "" });
@@ -231,6 +232,18 @@ public sealed class TicketService(Db db, SettingsService settings, NotificationS
             _ => $"T-{t.Id} is now {Labels.Of(to).ToLowerInvariant()}"
         };
         notify.Send(to is TicketStatus.Waiting or TicketStatus.Resolved ? [t.RequesterId] : [t.RequesterId, t.AssigneeId], actor?.Id, text, Url(t.Id));
+        if (to == TicketStatus.Resolved) TellMerged(t.Id, actor?.Id, resolution!.Trim());
+    }
+
+    /// <summary>Passes the fix on to everyone who reported the same problem.</summary>
+    private void TellMerged(long mainId, long? actorId, string fix)
+    {
+        foreach (var t in MergedInto(mainId))
+        {
+            db.Execute("UPDATE tickets SET resolution = @fix, updated_at = @now WHERE id = @id", new { id = t.Id, fix, now = Now });
+            AddChange(t.Id, actorId, "fixed the problem this ticket reported");
+            notify.Send([t.RequesterId], actorId, $"The problem you reported in T-{t.Id} is fixed", Url(t.Id));
+        }
     }
 
     public void Assign(long id, long? assigneeId, User actor) => db.Transaction(() =>
@@ -277,10 +290,39 @@ public sealed class TicketService(Db db, SettingsService settings, NotificationS
             db.Execute("INSERT INTO ticket_tags VALUES (@id, @tag)", new { id, tag });
     });
 
+    /// <summary>
+    /// Closes a ticket because it reports the same problem as another one. Its requester is told
+    /// when the main ticket is fixed, but never sees that ticket, which may be a colleague's.
+    /// </summary>
+    public void Merge(long id, long intoId, User actor) => db.Transaction(() =>
+    {
+        RequireAgent(actor);
+        var duplicate = Get(id, actor);
+        if (id == intoId) throw new RuleException("Enter the number of a different ticket.");
+        var main = Find(intoId, actor) ?? throw new RuleException($"There is no ticket T-{intoId}.");
+        if (!duplicate.IsOpen) throw new RuleException("Only an open ticket can be merged.");
+        if (!main.IsOpen) throw new RuleException($"T-{intoId} isn't open. Choose the ticket you are still working on.");
+
+        // Anything already merged into this one follows it to the new main ticket.
+        db.Execute("UPDATE tickets SET merged_into_id = @intoId WHERE merged_into_id = @id", new { id, intoId });
+        db.Execute("""
+            UPDATE tickets SET status = 'Closed', merged_into_id = @intoId, resolved_at = @now, closed_at = @now, updated_at = @now, waiting_since = NULL
+            WHERE id = @id
+            """, new { id, intoId, now = Now });
+        AddChange(id, actor.Id, "closed this ticket because the same problem is being fixed in another one");
+        // A note, because the main ticket's requester shouldn't learn who else had the problem.
+        db.Insert("INSERT INTO ticket_events (ticket_id, user_id, kind, body, created_at) VALUES (@intoId, @user, 'Note', @body, @now)",
+            new { intoId, user = actor.Id, body = $"Merged T-{id} from {duplicate.RequesterName} into this ticket.", now = Now });
+        notify.Send([duplicate.RequesterId], actor.Id, $"T-{id} is being fixed together with another report. We'll tell you when it's done.", Url(id));
+    });
+
+    public List<Ticket> MergedInto(long id) => db.Query<Ticket>(Select + " WHERE t.merged_into_id = @id ORDER BY t.id", new { id });
+
     public void Rate(long id, int rating, string comment, User actor) => db.Transaction(() =>
     {
         var t = Get(id, actor);
         if (t.RequesterId != actor.Id) throw new RuleException("Only the person who raised the ticket can rate it.");
+        if (t.MergedIntoId is not null) throw new RuleException("This ticket was fixed as part of another one, so it can't be rated.");
         if (t.IsOpen) throw new RuleException("You can rate a ticket once it's resolved.");
         if (rating is < 1 or > 5) throw new RuleException("Choose a rating from 1 to 5.");
         db.Execute("UPDATE tickets SET rating = @rating, rating_comment = @comment WHERE id = @id",

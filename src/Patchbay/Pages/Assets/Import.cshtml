@@ -1,0 +1,15 @@
+@page "/assets/import"
+@model Patchbay.Pages.Assets.ImportModel
+@{ ViewData["Title"] = "Import equipment"; }
+<div class="narrow"><a class="back" href="/assets"><icon name="arrow-left" />Equipment</a><h1>Import equipment</h1><partial name="_Errors" />
+@if (Model.Problems.Count > 0)
+{
+    <div class="notice bad" role="alert"><icon name="circle-alert" /><div><h2>Nothing was imported</h2><p>Fix @(Model.Problems.Count == 1 ? "this" : "these") in your file, then import it again.</p>
+        <ul class="problems">@foreach (var p in Model.Problems.Take(20)) { <li>@p</li> }</ul>@if (Model.Problems.Count > 20) { <p>And @(Model.Problems.Count - 20) more.</p> }</div></div>
+}
+<form method="post" enctype="multipart/form-data" class="card stack">
+    <p>Use a CSV file with one item in each row. <strong>Tag</strong>, <strong>Name</strong> and <strong>Type</strong> are needed, and the other columns are optional. For the owner, use a name or an email address.</p>
+    <p><a href="/assets/import?handler=Template">Download a template</a></p>
+    <label class="field drop"><span>CSV file</span><input type="file" name="file" accept=".csv" required><small>Up to @AssetImport.MaxRows items. Tags that are already in Patchbay are left alone.</small></label>
+    <div class="actions"><button class="button primary">Import</button><a class="button" href="/assets">Cancel</a></div>
+</form></div>

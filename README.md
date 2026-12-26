@@ -28,6 +28,8 @@ Your browser opens at http://localhost:5080. Choose one of the demo people to si
 
 **Without the demo:** set `"Demo": false` in `src/Patchbay/appsettings.json` and delete `src/Patchbay/storage`. The app then asks you to create the first admin.
 
+**Email notifications** are off until you add a mail account. Fill in the `Email` section of `appsettings.json`, and set the password as an environment variable called `Email__Password` so it never ends up in the code.
+
 ## What it does
 
 **Staff**
@@ -38,8 +40,9 @@ Your browser opens at http://localhost:5080. Choose one of the demo people to si
 **IT team**
 - Work from a filtered list or a drag-and-drop board, and assign, resolve or close several tickets at once
 - Reply to staff, or leave notes that only the team can see
+- Merge duplicate tickets, so everyone who reported a problem hears when it's fixed
 - Get live notifications without refreshing
-- Track equipment, owners and warranties
+- Track equipment, owners and warranties, and import them from a spreadsheet
 - Write guides, use saved replies, log time, and download CSV files
 - See reports on volume, deadlines, ratings and workload
 
@@ -67,6 +70,7 @@ Some decisions worth knowing about:
 - **Deadlines count working hours only.** A 4-hour target on a ticket raised at 17:00 on Friday falls on Monday. The clock pauses while the team waits for an answer, and clock changes in spring and autumn are handled. See `Domain/Rules.cs`.
 - **Rules live in the services, not in the pages.** The web pages, the board and the tests all go through the same checks, so there is no side door.
 - **SQLite is called directly.** The app uses the SQLite that comes with macOS and Windows, through a small wrapper in `Data/Db.cs`. This keeps the project free of packages. A larger team would normally choose Entity Framework Core and SQL Server or PostgreSQL.
+- **Emails go through an outbox.** They are saved in the same transaction as the change that caused them, then sent by a background worker that retries. A broken mail server can't block the app or lose a message. See `Services/Email.cs`.
 - **Live updates use Server-Sent Events**, which suit messages that only travel from server to browser.
 
 ## Security
@@ -93,7 +97,7 @@ GitHub also runs them on Windows, macOS and Linux after each push, and starts th
 
 ## Ideas for later
 
-- Email notifications, and tickets created from email
+- Tickets created from email
 - Single sign-on with Microsoft Entra ID
 - An Android app
 

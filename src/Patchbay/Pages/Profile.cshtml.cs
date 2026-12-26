@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Patchbay.Pages;
 
-public sealed class ProfileModel(CurrentUser me, UserService users) : AppPage(me)
+public sealed class ProfileModel(CurrentUser me, UserService users, EmailOptions email) : AppPage(me)
 {
-    public IActionResult OnPostDetails(string? name, string? department) => Do(() => users.UpdateProfile(Me.Id, name ?? "", department ?? ""), "Profile saved", "/profile");
+    public bool EmailIsOn => email.IsOn;
+
+    public IActionResult OnPostDetails(string? name, string? department, bool emails) => Do(() => users.UpdateProfile(Me.Id, name ?? "", department ?? "", email.IsOn ? emails : Me.User.EmailNotifications), "Profile saved", "/profile");
 
     public async Task<IActionResult> OnPostPasswordAsync(string? current, string? password, string? again)
     {

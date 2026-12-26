@@ -68,7 +68,7 @@ public sealed class WebTests
     [Test] public async Task Staff_are_kept_out_of_team_pages()
     {
         var http = await SignedIn(DemoData.StaffEmail);
-        foreach (var url in new[] { "/board", "/reports", "/assets", "/assets/1", "/assets/edit", "/kb/edit", "/admin/users", "/admin/settings", "/admin/activity", "/export/tickets.csv", "/export/assets.csv" })
+        foreach (var url in new[] { "/board", "/reports", "/assets", "/assets/1", "/assets/edit", "/assets/import", "/kb/edit", "/admin/users", "/admin/settings", "/admin/activity", "/export/tickets.csv", "/export/assets.csv" })
             Check.True((await http.GetAsync(url)).Headers.Location?.ToString().Contains("/denied") == true, $"{url} was open to staff");
         Check.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/kb/7")).StatusCode, "team-only guide");
     }
@@ -83,7 +83,7 @@ public sealed class WebTests
     [Test] public async Task Every_page_opens_for_an_admin()
     {
         var http = await SignedIn(DemoData.AdminEmail);
-        foreach (var url in new[] { "/", "/tickets", "/tickets?view=all&q=wi-fi&priority=High&sort=newest&p=1", "/tickets?view=all&p=9999", "/tickets/new", "/tickets/5", "/board", "/assets", "/assets/1", "/assets/edit", "/assets/edit/1", "/kb", "/kb/1", "/kb/edit", "/kb/edit/1", "/reports?days=90", "/admin/users", "/admin/users/new", "/admin/users/1", "/admin/settings", "/admin/activity", "/profile", "/notifications", "/api/search?q=laptop", "/api/notifications", "/export/tickets.csv?view=open", "/export/assets.csv" })
+        foreach (var url in new[] { "/", "/tickets", "/tickets?view=all&q=wi-fi&priority=High&sort=newest&p=1", "/tickets?view=all&p=9999", "/tickets/new", "/tickets/5", "/board", "/assets", "/assets/1", "/assets/edit", "/assets/edit/1", "/assets/import", "/assets/import?handler=Template", "/kb", "/kb/1", "/kb/edit", "/kb/edit/1", "/reports?days=90", "/admin/users", "/admin/users/new", "/admin/users/1", "/admin/settings", "/admin/activity", "/profile", "/notifications", "/api/search?q=laptop", "/api/notifications", "/export/tickets.csv?view=open", "/export/assets.csv" })
             Check.Equal(HttpStatusCode.OK, (await http.GetAsync(url)).StatusCode, url);
         Check.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/tickets/99999")).StatusCode);
     }
@@ -125,6 +125,22 @@ public sealed class WebTests
         var seen = await staff.GetStringAsync(url);
         Check.True(seen.Contains("Turned it off and on"), "The fix isn't shown");
         Check.True(!seen.Contains("Private thoughts"), "An internal note leaked");
+    }
+
+    [Test] public async Task Merging_and_importing_work_from_the_pages()
+    {
+        var staff = await SignedIn(DemoData.StaffEmail);
+        async Task<string> Raise() => (await Post(staff, "/tickets/new", "/tickets/new", new() { ["Title"] = "Same thing", ["Description"] = "d", ["Category"] = "1" })).Headers.Location!.ToString();
+        var (main, copy) = (await Raise(), await Raise());
+        var agent = await SignedIn(DemoData.AgentEmail);
+        Check.Equal(main, (await Post(agent, copy, copy + "?handler=Merge", new() { ["into"] = "T-" + main.Split('/')[^1] })).Headers.Location!.ToString());
+        Check.True((await agent.GetStringAsync(main)).Contains("Also reported in"), "The duplicate isn't listed");
+        Check.True((await staff.GetStringAsync(copy)).Contains("Being fixed with another ticket"), "Staff aren't told");
+        Check.Equal(copy, (await Post(agent, main, copy + "?handler=Merge", new() { ["into"] = "banana" })).Headers.Location!.ToString());
+
+        var form = new MultipartFormDataContent { { new StringContent(Token(await agent.GetStringAsync("/assets/import"))), "__RequestVerificationToken" }, { new StringContent("Tag,Name,Type\nIMP-1,Imported laptop,Laptop"), "file", "kit.csv" } };
+        Check.Equal("/assets", (await agent.PostAsync("/assets/import", form)).Headers.Location?.ToString());
+        Check.True((await agent.GetStringAsync("/assets?q=IMP-1")).Contains("Imported laptop"), "Import is missing");
     }
 
     [Test] public async Task Attachments_follow_ticket_access()

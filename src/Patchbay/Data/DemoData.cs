@@ -25,7 +25,7 @@ public static class DemoData
         var audit = new AuditService(db, clock);
         var users = new UserService(db, audit, clock);
         var settings = new SettingsService(db, audit);
-        var notify = new NotificationService(db, new DataPaths(""), new LiveUpdates(), clock);
+        var notify = new NotificationService(db, new DataPaths(""), new LiveUpdates(), clock, new EmailOptions());
         var tickets = new TicketService(db, settings, notify, users, clock);
         var assets = new AssetService(db, audit, clock);
         var articles = new ArticleService(db, clock);
@@ -94,8 +94,26 @@ public static class DemoData
             new("Not receiving emails from one customer", "A customer says they've sent me three emails. I've checked my junk folder and nothing is there.", 5, Level.Low, Level.Medium, "Can you give me the customer's email address? I'll check the mail filter.", "Messages were held by the spam filter. Released them and allowed the sender's domain.", "outlook"),
             new("Outlook keeps asking for my password", "Outlook asks for my password every few minutes, even though it's correct.", 5, Level.Low, Level.Medium, "Please close Outlook completely, then open it again and tell me if it still asks.", "Removed the old saved password from Credential Manager.", "outlook"),
             new("Access to the orders mailbox", "Please add me to the shared orders mailbox while Marcus is on holiday.", 5, Level.Low, Level.Low, "I'll add you today. It can take up to an hour to appear.", "Added to the shared mailbox.", "mailbox"),
+            new("Second monitor isn't detected", "My second monitor went black this morning and Windows only shows one screen.", 1, Level.Low, Level.Low, "Can you unplug the monitor cable at both ends, wait ten seconds and plug it back in?", "The cable had failed. Replaced it with a new DisplayPort cable.", "display", AssetKind.Laptop),
+            new("Laptop gets very hot and loud", "The fan runs all day and the bottom of the laptop is too hot to touch.", 1, Level.Low, Level.Medium, "Please use it on a hard surface for now. I'd like to look at what's using the processor.", "Cleaned dust out of the fan and stopped a stuck update process.", "overheating", AssetKind.Laptop),
+            new("Label printer skips every other label", "The label printer leaves a blank label after each one, so we're wasting a roll a day.", 1, Level.Medium, Level.Medium, "It sounds like the label size setting is wrong. I'll come down and check it.", "Recalibrated the label sensor and set the correct label size.", "printer"),
+            new("PDF files open in the wrong program", "Every PDF opens in the browser instead of Adobe Reader.", 2, Level.Low, Level.Low, "Right-click a PDF, choose Open with, then Choose another app. Is Adobe Reader in the list?", "Set Adobe Reader as the default app for PDF files.", "windows"),
+            new("Kiln schedule app says licence expired", "The kiln schedule app won't open. It says the licence ended yesterday.", 2, Level.Medium, Level.High, "I've contacted the supplier for a new licence key and marked this as urgent.", "Renewed the licence and entered the new key on all three computers.", "licence"),
+            new("OneDrive isn't syncing my files", "The OneDrive icon has a red cross and my files from yesterday aren't online.", 2, Level.Low, Level.Medium, "Select the OneDrive icon near the clock. What message does it show?", "One file name was too long, which stopped the sync. Renamed it and everything uploaded.", "onedrive"),
+            new("Remove access for someone who left", "Daniel's contractor finished on Friday. Please close their account and get the laptop back.", 3, Level.Low, Level.Medium, "I've disabled the account now. Do you know where the laptop is?", "Account disabled, sessions signed out and mailbox passed to the manager. Laptop returned to stock.", "leaver"),
+            new("Need access to the design archive", "I need to open the 2024 tile designs, but the archive folder isn't in my list.", 3, Level.Low, Level.Low, "I'll ask the design manager to approve this.", "Approved. Added to the Design-Archive group.", "permissions"),
+            new("Visitors can't join the guest Wi-Fi", "We have customers in all day and the guest Wi-Fi password doesn't work.", 4, Level.Medium, Level.Medium, "The password changes every morning. I'll check that reception has today's one.", "Reception had yesterday's password. Set up a daily email with the new one.", "wifi"),
+            new("Card machine in the shop keeps going offline", "The card machine lost its connection three times this morning and we had to turn customers away.", 4, Level.Medium, Level.High, "I'm looking at the shop's network now. Is it on Wi-Fi or a cable?", "Moved the card machine from Wi-Fi to a network cable.", "network"),
+            new("Calendar invites show the wrong time", "Meetings with our supplier in Italy show an hour early in my calendar.", 5, Level.Low, Level.Low, "Can you open Outlook's calendar settings and tell me which time zone is selected?", "Time zone was set to Rome. Changed it to London.", "calendar"),
+            new("Mailbox is almost full", "Outlook warns me that my mailbox is 98% full and I'm worried I'll miss emails.", 5, Level.Low, Level.Medium, "I can turn on the online archive for you. It moves older emails but you can still search them.", "Turned on the online archive and moved emails older than two years.", "outlook"),
+            new("Left my work phone on the train", "I left my work phone on the 17:12 from Stafford. It has my email on it.", 6, Level.Low, Level.High, "I'm locking the phone remotely now. Please tell the train company too.", "Phone locked and wiped remotely. SIM blocked and a replacement issued.", "lost-device"),
+            new("Pop-up says my computer has a virus", "A page is telling me to call a number because my computer is infected. I haven't called.", 6, Level.Low, Level.High, "Don't call the number. Please leave the page open and I'll connect to your computer.", "It was a fake warning from a website. Closed the browser, ran a full scan and found nothing.", "scam"),
             new("Suspicious email asking for my password", "I got an email saying my mailbox is full with a link to sign in. I have not clicked it.", 6, Level.Medium, Level.High, "Good spot, and thank you for not clicking. Please don't delete it yet.", "Confirmed as phishing. Blocked the sender and removed the email from all mailboxes. Nobody had signed in.", "phishing")
         ];
+
+        var everyday = problems.Where(p => p.Impact != Level.High).ToArray();
+        var openProblems = everyday.ToArray();
+        random.Shuffle(openProblems);
 
         const int history = 190;
         const int stillOpen = 27; // the newest ones stay open, so there is a live queue to work on
@@ -111,8 +129,9 @@ public static class DemoData
         for (var i = 0; i < history; i++)
         {
             var open = i >= history - stillOpen;
-            var p = problems[random.Next(problems.Length)];
-            if (p.Impact == Level.High && (open || random.Next(3) > 0)) p = problems[random.Next(12)];
+            // Every open ticket is a different problem, so the live queue looks real.
+            var p = open ? openProblems[i - (history - stillOpen)] : problems[random.Next(problems.Length)];
+            if (!open && p.Impact == Level.High && random.Next(3) > 0) p = everyday[random.Next(everyday.Length)];
             // Spread the open queue over recent working hours so some targets are close and a few are missed.
             clock.Now = open ? OpenTime(i - (history - stillOpen)) : starts[i];
             // A few are timed to be almost due.

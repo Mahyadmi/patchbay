@@ -104,6 +104,7 @@ main { padding: 1.75rem 2rem 4rem; max-width: 90rem; }
 .notice.good { background: var(--ok-bg); } .notice.good > .icon { color: var(--ok); }
 .notice.bad { background: var(--bad-bg); } .notice.bad > .icon { color: var(--bad); }
 .notice .actions { margin-top: .75rem; }
+.problems { list-style: disc; padding-left: 1.25rem; margin-top: .5rem; }
 .secret { display: flex; gap: .75rem; align-items: center; margin: .75rem 0; } .secret code { font-size: 1.25rem; font-weight: 700; letter-spacing: .03em; }
 
 /* ---------- Status, priority, deadline ---------- */

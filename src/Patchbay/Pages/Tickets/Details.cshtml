@@ -24,6 +24,10 @@
             </div></div>
         </section>
     }
+    else if (t.MergedIntoId is not null && t.Resolution == "")
+    {
+        <section class="notice"><icon name="merge" /><div><h2>Being fixed with another ticket</h2><p>@if (agent) { <text>This reports the same problem as <a href="/tickets/@t.MergedIntoId">T-@t.MergedIntoId</a>.</text> } else { <text>Someone else reported the same problem. We'll tell you here when it's fixed.</text> }</p></div></section>
+    }
     else if (t.Resolution != "")
     {
         <section class="notice good"><icon name="circle-check" /><div><h2>How it was fixed</h2><p>@t.Resolution</p></div></section>
@@ -32,7 +36,7 @@
     {
         <section class="notice"><icon name="message-circle-question-mark" /><div><h2>IT needs an answer from you</h2><p>Reply below and the ticket carries on.</p></div></section>
     }
-    @if (!t.IsOpen && Model.IsMine && t.Rating is null)
+    @if (!t.IsOpen && Model.IsMine && t.Rating is null && t.MergedIntoId is null)
     {
         <form method="post" asp-page-handler="Rate" class="card rate">
             <h2>How was the help?</h2>
@@ -108,6 +112,7 @@
                 <form method="post" asp-page-handler="Status"><button class="button wide" name="to" value="@next">@(next switch { TicketStatus.InProgress when !t.IsOpen => "Reopen", TicketStatus.InProgress => "Start work", TicketStatus.Closed => "Close", _ => "Wait for reply" })</button></form>
             }
             @if (StatusRules.CanMove(t.Status, TicketStatus.Resolved)) { <button class="button primary wide" type="button" data-open-dialog="resolve"><icon name="check" />Resolve</button> }
+            @if (t.IsOpen) { <button class="text-button" type="button" data-open-dialog="merge">Merge a duplicate</button> }
         </section>
     }
     <section class="card">
@@ -127,6 +132,7 @@
             <div><dt>Affects</dt><dd>@Labels.Impact(t.Impact)</dd></div>
             <div><dt>Work</dt><dd>@Labels.Urgency(t.Urgency)</dd></div>
             <div><dt>Equipment</dt><dd>@if (t.AssetId is null) { <text>None linked</text> } else if (agent) { <a href="/assets/@t.AssetId">@t.AssetName (@t.AssetTag)</a> } else { <text>@t.AssetName (@t.AssetTag)</text> }</dd></div>
+            @if (Model.Merged.Count > 0) { <div><dt>Also reported in</dt><dd>@for (var i = 0; i < Model.Merged.Count; i++) { <a href="/tickets/@Model.Merged[i].Id">@Model.Merged[i].Ref</a>@(i < Model.Merged.Count - 1 ? ", " : "") }</dd></div> }
             @if (!agent) { <div><dt>Owner</dt><dd>@(t.AssigneeName ?? "Nobody yet")</dd></div> }
             @if (Model.Tags.Count > 0) { <div><dt>Tags</dt><dd class="tag-list">@foreach (var tag in Model.Tags) { <a class="tag" href="/tickets?view=all&tag=@tag">@tag</a> }</dd></div> }
         </dl>
@@ -144,6 +150,12 @@
         <h2 id="resolve-title">Resolve @t.Ref</h2>
         <label class="field"><span>How was it fixed?</span><textarea name="resolution" rows="4" required maxlength="2000"></textarea><small>@t.RequesterName.Split(' ')[0] will see this and be asked if it worked.</small></label>
         <div class="actions"><button class="button primary" name="to" value="Resolved">Resolve</button><button class="button" type="button" data-close-dialog>Cancel</button></div>
+    </form></dialog>
+    <dialog data-dialog="merge" aria-labelledby="merge-title"><form method="post" asp-page-handler="Merge" class="stack">
+        <h2 id="merge-title">Merge @t.Ref into another ticket</h2>
+        <p>Use this when @t.Ref reports the same problem as a ticket you're already fixing. @t.Ref closes, and @t.RequesterName.Split(' ')[0] is told when the other one is fixed.</p>
+        <label class="field"><span>Main ticket</span><input name="into" required maxlength="12" placeholder="T-42" autocomplete="off"></label>
+        <div class="actions"><button class="button primary">Merge</button><button class="button" type="button" data-close-dialog>Cancel</button></div>
     </form></dialog>
     <dialog data-dialog="edit" aria-labelledby="edit-title"><form method="post" asp-page-handler="Edit" class="stack">
         <h2 id="edit-title">Edit details</h2>

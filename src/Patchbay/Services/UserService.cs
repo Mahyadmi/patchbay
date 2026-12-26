@@ -104,11 +104,11 @@ public sealed class UserService(Db db, AuditService audit, TimeProvider clock)
     public bool PasswordMatches(User user, string password) =>
         Hasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
 
-    public void UpdateProfile(long id, string name, string department)
+    public void UpdateProfile(long id, string name, string department, bool emails)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Enter your name.");
-        db.Execute("UPDATE users SET name = @name, department = @department WHERE id = @id",
-            new { id, name = name.Trim(), department = department.Trim() });
+        db.Execute("UPDATE users SET name = @name, department = @department, email_notifications = @emails WHERE id = @id",
+            new { id, name = name.Trim(), department = department.Trim(), emails });
     }
 
     private static string NewStamp() => Guid.NewGuid().ToString("N");

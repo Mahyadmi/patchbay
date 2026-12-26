@@ -7,6 +7,7 @@ public sealed class DetailsModel(CurrentUser me, TicketService tickets, Settings
     public Ticket Ticket { get; private set; } = null!;
     public List<TicketEvent> Events { get; private set; } = [];
     public List<Attachment> Files { get; private set; } = [];
+    public List<Ticket> Merged { get; private set; } = [];
     public List<string> Tags { get; private set; } = [];
     public List<User> Agents { get; private set; } = [];
     public List<Category> Categories { get; private set; } = [];
@@ -26,6 +27,7 @@ public sealed class DetailsModel(CurrentUser me, TicketService tickets, Settings
         notify.MarkReadByUrl(Me.Id, $"/tickets/{id}");
         if (Me.IsAgent)
         {
+            Merged = tickets.MergedInto(id);
             Tags = tickets.Tags(id);
             Agents = users.Agents();
             Categories = settings.Categories(true);
@@ -58,6 +60,14 @@ public sealed class DetailsModel(CurrentUser me, TicketService tickets, Settings
 
     public IActionResult OnPostEdit(long id, Level impact, Level urgency, long category, long? asset, string? tags) =>
         Do(() => tickets.EditDetails(id, impact, urgency, category, asset, tags ?? "", Me.User), "Details saved", Here(id));
+
+    public IActionResult OnPostMerge(long id, string? into)
+    {
+        var number = (into ?? "").Trim().TrimStart('T', 't').TrimStart('-');
+        return long.TryParse(number, out var target)
+            ? Do(() => tickets.Merge(id, target, Me.User), $"Merged into T-{target}", $"/tickets/{target}", Here(id))
+            : Do(() => throw new RuleException("Enter a ticket number, like T-42."), "", Here(id));
+    }
 
     public IActionResult OnPostRate(long id, int rating, string? comment) => Do(() => tickets.Rate(id, rating, comment ?? "", Me.User), "Thanks for your rating", Here(id));
 }

@@ -19,6 +19,7 @@ public sealed class User
     public string Department { get; set; } = "";
     public bool IsActive { get; set; }
     public bool MustChangePassword { get; set; }
+    public bool EmailNotifications { get; set; }
     public string SecurityStamp { get; set; } = "";
     public int FailedLogins { get; set; }
     public DateTime? LockedUntil { get; set; }
@@ -56,6 +57,8 @@ public sealed class Ticket
     public long RequesterId { get; set; }
     public long? AssigneeId { get; set; }
     public long? AssetId { get; set; }
+    /// <summary>Set when this ticket reports the same problem as another one.</summary>
+    public long? MergedIntoId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime RespondBy { get; set; }

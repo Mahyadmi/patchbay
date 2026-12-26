@@ -68,6 +68,7 @@ public abstract class WithDatabase : IDisposable
 {
     protected const string Password = "correct horse battery";
     protected readonly TestClock Clock = new(new DateTime(2026, 3, 4, 10, 0, 0, DateTimeKind.Utc)); // a Wednesday
+    protected readonly EmailOptions Email = new();
     protected readonly Db Db;
     protected readonly UserService Users;
     protected readonly SettingsService Settings;
@@ -85,7 +86,7 @@ public abstract class WithDatabase : IDisposable
         var audit = new AuditService(Db, Clock);
         Users = new UserService(Db, audit, Clock);
         Settings = new SettingsService(Db, audit);
-        Notify = new NotificationService(Db, _paths, new LiveUpdates(), Clock);
+        Notify = new NotificationService(Db, _paths, new LiveUpdates(), Clock, Email);
         Tickets = new TicketService(Db, Settings, Notify, Users, Clock);
         Assets = new AssetService(Db, audit, Clock);
         Articles = new ArticleService(Db, Clock);

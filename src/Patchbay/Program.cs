@@ -26,6 +26,11 @@ else
 }
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LiveUpdates>();
+// A public demo never sends email, whatever the settings say.
+var email = publicDemo ? new EmailOptions() : builder.Configuration.GetSection("Email").Get<EmailOptions>() ?? new EmailOptions();
+builder.Services.AddSingleton(email);
+builder.Services.AddScoped<EmailOutbox>();
+if (email.IsOn) builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddScoped<Db>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<UserService>();
@@ -33,6 +38,7 @@ builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<AssetService>();
+builder.Services.AddScoped<AssetImport>();
 builder.Services.AddScoped<ArticleService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<AttachmentStore>();

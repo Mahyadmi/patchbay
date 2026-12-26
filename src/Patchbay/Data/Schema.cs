@@ -149,6 +149,19 @@ public static class Schema
             ('Network and Wi-Fi', 'wifi', 'Internet, Wi-Fi and slow connections'),
             ('Email', 'mail', 'Outlook, shared mailboxes and calendars'),
             ('Security', 'shield-alert', 'Suspicious emails and lost devices');
+        """,
+        """
+        ALTER TABLE tickets ADD COLUMN merged_into_id INTEGER REFERENCES tickets(id);
+        CREATE INDEX ix_tickets_merged ON tickets(merged_into_id);
+        ALTER TABLE users ADD COLUMN email_notifications INTEGER NOT NULL DEFAULT 1;
+        CREATE TABLE outbox (
+            id INTEGER PRIMARY KEY,
+            to_address TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            body TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            next_try_at TEXT NOT NULL
+        );
         """
     ];
 

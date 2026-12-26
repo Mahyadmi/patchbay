@@ -13,6 +13,35 @@ public static class Csv
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())];
     }
 
+    /// <summary>Reads a CSV file, including quoted cells with commas and line breaks. Excel in some countries uses semicolons, so both work.</summary>
+    public static List<string[]> Read(string text)
+    {
+        text = text.TrimStart('\uFEFF');
+        var firstLine = text.Split('\n', 2)[0];
+        var separator = firstLine.Count(c => c == ';') > firstLine.Count(c => c == ',') ? ';' : ',';
+        var (rows, row, cell, quoted) = (new List<string[]>(), new List<string>(), new StringBuilder(), false);
+
+        void EndCell() { row.Add(cell.ToString().Trim()); cell.Clear(); }
+        void EndRow() { EndCell(); rows.Add([.. row]); row.Clear(); }
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quoted)
+            {
+                if (c != '"') cell.Append(c);
+                else if (i + 1 < text.Length && text[i + 1] == '"') { cell.Append('"'); i++; }
+                else quoted = false;
+            }
+            else if (c == '"' && cell.ToString().Trim() == "") { cell.Clear(); quoted = true; }
+            else if (c == separator) EndCell();
+            else if (c == '\n') EndRow();
+            else if (c != '\r') cell.Append(c);
+        }
+        if (cell.Length > 0 || row.Count > 0) EndRow();
+        return rows;
+    }
+
     private static string Cell(object? value)
     {
         var s = value switch
