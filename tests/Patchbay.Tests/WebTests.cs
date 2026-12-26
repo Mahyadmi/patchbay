@@ -8,6 +8,7 @@ namespace Patchbay.Tests;
 public sealed class WebTests
 {
     private const string Url = "http://127.0.0.1:5099";
+    private const string AutomationToken = "test-token-0123456789-0123456789-abc";
     private static Task? _app;
 
     private static async Task Start()
@@ -16,7 +17,8 @@ public sealed class WebTests
         var data = Directory.CreateTempSubdirectory("patchbay-web").FullName;
         var root = FindRoot();
         _app = Task.Run(() => typeof(Program).Assembly.EntryPoint!.Invoke(null,
-            [new[] { "--Urls", Url, "--DataPath", data, "--OpenBrowser", "false", "--Demo", "true", "--contentRoot", root, "--applicationName", "Patchbay", "--Logging:LogLevel:Default", "Warning" }]));
+            [new[] { "--Urls", Url, "--DataPath", data, "--OpenBrowser", "false", "--Demo", "true", "--contentRoot", root, "--applicationName", "Patchbay", "--Logging:LogLevel:Default", "Warning",
+             "--Automation:Token", AutomationToken, "--Automation:Email", DemoData.AgentEmail }]));
         using var http = new HttpClient();
         for (var i = 0; i < 120; i++)
         {
@@ -53,6 +55,68 @@ public sealed class WebTests
         var r = await Post(http, "/login", "/login", new() { ["Email"] = email, ["Password"] = DemoData.Password });
         Check.Equal(HttpStatusCode.Redirect, r.StatusCode, "sign-in");
         return http;
+    }
+
+    private static HttpClient Script(string token = AutomationToken)
+    {
+        var http = Browser();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return http;
+    }
+
+    private static HttpContent Json(string text) => System.Net.Http.Json.JsonContent.Create(new { text });
+
+    /// <summary>Raises a ticket as staff, then has an agent add tags to it. Returns its number.</summary>
+    private static async Task<string> TaggedTicket(string title, string tags)
+    {
+        var staff = await SignedIn(DemoData.StaffEmail);
+        var made = await Post(staff, "/tickets/new", "/tickets/new", new()
+            { ["Title"] = title, ["Description"] = "approved", ["Category"] = "3", ["Impact"] = "Low", ["Urgency"] = "Low" });
+        var id = made.Headers.Location!.ToString().Split('/')[^1].Split('?')[0];
+        if (tags != "")
+        {
+            var agent = await SignedIn(DemoData.AgentEmail);
+            await Post(agent, $"/tickets/{id}", $"/tickets/{id}?handler=Edit", new()
+                { ["Category"] = "3", ["Impact"] = "Low", ["Urgency"] = "Low", ["Tags"] = tags });
+        }
+        return id;
+    }
+
+    [Test] public async Task Automation_needs_the_right_token()
+    {
+        await Start();
+        foreach (var http in new[] { Browser(), Script("wrong"), Script(AutomationToken + "x"), await SignedIn(DemoData.AdminEmail) })
+            Check.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/automation/queue")).StatusCode);
+        Check.Equal(HttpStatusCode.OK, (await Script().GetAsync("/api/automation/queue")).StatusCode);
+        Check.True((await Script().GetAsync("/admin/users")).StatusCode == HttpStatusCode.Redirect, "the token opened a normal page");
+    }
+
+    [Test] public async Task Automation_only_touches_approved_tickets()
+    {
+        var id = await TaggedTicket("Not approved yet", "");
+        Check.True(!(await Script().GetStringAsync("/api/automation/queue")).Contains("Not approved yet"), "an unapproved ticket was in the queue");
+        foreach (var step in new[] { "finish", "fail" })
+            Check.Equal(HttpStatusCode.UnprocessableEntity, (await Script().PostAsync($"/api/automation/tickets/{id}/{step}", Json("Done"))).StatusCode, step);
+    }
+
+    [Test] public async Task Automation_finishes_an_approved_ticket()
+    {
+        var id = await TaggedTicket("Approved starter", "approved, starter");
+        Check.True((await Script().GetStringAsync("/api/automation/queue")).Contains("Approved starter"), "missing from the queue");
+        Check.Equal(HttpStatusCode.NoContent, (await Script().PostAsync($"/api/automation/tickets/{id}/start", null)).StatusCode, "start");
+        Check.Equal(HttpStatusCode.NoContent, (await Script().PostAsync($"/api/automation/tickets/{id}/finish", Json("Account made by script"))).StatusCode, "finish");
+        Check.True(!(await Script().GetStringAsync("/api/automation/queue")).Contains("Approved starter"), "still in the queue");
+        Check.True((await (await SignedIn(DemoData.StaffEmail)).GetStringAsync($"/tickets/{id}")).Contains("Account made by script"), "the requester can't see the answer");
+    }
+
+    [Test] public async Task Automation_hands_a_failed_ticket_back()
+    {
+        var id = await TaggedTicket("Broken starter", "approved, starter");
+        Check.Equal(HttpStatusCode.NoContent, (await Script().PostAsync($"/api/automation/tickets/{id}/fail", Json("Secret reason"))).StatusCode);
+        Check.True(!(await Script().GetStringAsync("/api/automation/queue")).Contains("Broken starter"), "it would be tried again");
+        Check.True(!(await (await SignedIn(DemoData.StaffEmail)).GetStringAsync($"/tickets/{id}")).Contains("Secret reason"), "staff saw the internal note");
+        var page = await (await SignedIn(DemoData.AgentEmail)).GetStringAsync($"/tickets/{id}");
+        Check.True(page.Contains("Secret reason") && page.Contains("automation-failed"), "the team can't see what went wrong");
     }
 
     [Test] public async Task Signed_out_visitors_are_sent_to_login()

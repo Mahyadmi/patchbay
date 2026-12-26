@@ -62,6 +62,7 @@ src/Patchbay/
   Services/   Everything the app can do, with permission checks
   Pages/      Razor Pages, one folder for each area
   Api.cs      JSON endpoints for search, the board and live notifications
+  Automation.cs  Endpoints for approved scripts
 tests/        Rule tests, service tests on a real database, and tests over HTTP
 ```
 
@@ -72,6 +73,28 @@ Some decisions worth knowing about:
 - **SQLite is called directly.** The app uses the SQLite that comes with macOS and Windows, through a small wrapper in `Data/Db.cs`. This keeps the project free of packages. A larger team would normally choose Entity Framework Core and SQL Server or PostgreSQL.
 - **Emails go through an outbox.** They are saved in the same transaction as the change that caused them, then sent by a background worker that retries. A broken mail server can't block the app or lose a message. See `Services/Email.cs`.
 - **Live updates use Server-Sent Events**, which suit messages that only travel from server to browser.
+
+## Automation
+
+A script can pick up tickets that a person has approved, do the work and update the ticket. My [Larkfield IT lab](https://github.com/Mahyadmi/larkfield-it-lab) uses this to create and disable Active Directory accounts.
+
+It is off until you set two environment variables, and always off in the public demo:
+
+| Variable | Value |
+|---|---|
+| `Automation__Token` | A random secret of at least 32 characters |
+| `Automation__Email` | The IT team account the script works as |
+
+The script sends the token as `Authorization: Bearer ...`:
+
+| Request | What it does |
+|---|---|
+| `GET /api/automation/queue` | Lists open tickets tagged `approved` |
+| `POST /api/automation/tickets/{id}/start` | Takes the ticket |
+| `POST /api/automation/tickets/{id}/finish` | Resolves it with `{"text": "..."}` |
+| `POST /api/automation/tickets/{id}/fail` | Adds a private note, removes the approval and hands it back to a person |
+
+Only the IT team can add tags, so staff can't approve their own requests. The token only works on these four addresses. See `Automation.cs`.
 
 ## Security
 

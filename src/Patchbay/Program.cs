@@ -140,6 +140,7 @@ app.Use(async (http, next) =>
 });
 app.MapRazorPages();
 app.MapApi();
+app.MapAutomation();
 
 if (app.Configuration.GetValue<bool>("OpenBrowser"))
     app.Lifetime.ApplicationStarted.Register(() => Browser.Open(app));
