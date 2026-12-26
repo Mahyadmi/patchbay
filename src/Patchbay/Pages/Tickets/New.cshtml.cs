@@ -33,7 +33,7 @@ public sealed class NewModel(CurrentUser me, TicketService tickets, SettingsServ
     {
         try
         {
-            AttachmentStore.Check(attachments);
+            files.Check(attachments);
             var id = tickets.Create(new NewTicket(Title ?? "", Description ?? "", Category ?? 0, Impact, Urgency, Requester ?? Me.Id, Asset), Me.User);
             await files.Save(id, null, attachments);
             Toast($"Ticket T-{id} raised");

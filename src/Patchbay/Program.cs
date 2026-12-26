@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Patchbay;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,7 +10,20 @@ var builder = WebApplication.CreateBuilder(args);
 var paths = new DataPaths(Path.GetFullPath(builder.Configuration["DataPath"] ?? Path.Combine(builder.Environment.ContentRootPath, "storage")));
 Directory.CreateDirectory(paths.Root);
 
-builder.Services.AddSingleton(paths);
+// A public demo gives each visitor a private copy of the demo data. See DemoWorkspaces.
+var publicDemo = builder.Configuration.GetValue<bool>("PublicDemo");
+if (publicDemo)
+{
+    builder.Services.AddSingleton(s => new DemoWorkspaces(paths, s.GetRequiredService<TimeProvider>(), s.GetRequiredService<ILogger<DemoWorkspaces>>()));
+    builder.Services.AddHostedService(s => s.GetRequiredService<DemoWorkspaces>());
+    builder.Services.AddScoped(s => s.GetRequiredService<IHttpContextAccessor>().HttpContext?.Items[DemoWorkspaces.ItemKey] as DataPaths
+        ?? s.GetRequiredService<DemoWorkspaces>().Template);
+}
+else
+{
+    builder.Services.AddSingleton(paths);
+    builder.Services.AddHostedService<Housekeeping>();
+}
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddScoped<Db>();
@@ -24,7 +38,6 @@ builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<AttachmentStore>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddHostedService<Housekeeping>();
 
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(paths.Keys)).SetApplicationName("Patchbay");
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
@@ -68,14 +81,25 @@ builder.Services.AddRateLimiter(o =>
 
 var app = builder.Build();
 
-using (var scope = app.Services.CreateScope())
+if (publicDemo) app.Services.GetRequiredService<DemoWorkspaces>().MakeTemplate();
+else
 {
+    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<Db>();
     Schema.Upgrade(db);
     if (app.Configuration.GetValue<bool>("Demo") && !scope.ServiceProvider.GetRequiredService<UserService>().AnyExist())
         DemoData.Fill(db);
 }
 
+// Behind a hosting company's proxy, these headers carry the visitor's address and say the site uses HTTPS.
+if (app.Configuration.GetValue<bool>("BehindProxy"))
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+    app.UseHsts();
+}
 app.UseExceptionHandler("/error");
 app.UseStatusCodePagesWithReExecute("/error", "?code={0}");
 app.Use(async (http, next) =>
@@ -89,6 +113,12 @@ app.Use(async (http, next) =>
 app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
+if (publicDemo)
+    app.Use((http, next) =>
+    {
+        http.Items[DemoWorkspaces.ItemKey] = http.RequestServices.GetRequiredService<DemoWorkspaces>().For(http);
+        return next();
+    });
 app.UseAuthentication();
 app.UseAuthorization();
 app.Use(async (http, next) =>

@@ -85,7 +85,7 @@ public abstract class WithDatabase : IDisposable
         var audit = new AuditService(Db, Clock);
         Users = new UserService(Db, audit, Clock);
         Settings = new SettingsService(Db, audit);
-        Notify = new NotificationService(Db, new LiveUpdates(), Clock);
+        Notify = new NotificationService(Db, _paths, new LiveUpdates(), Clock);
         Tickets = new TicketService(Db, Settings, Notify, Users, Clock);
         Assets = new AssetService(Db, audit, Clock);
         Articles = new ArticleService(Db, Clock);

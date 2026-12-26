@@ -41,7 +41,7 @@ public sealed class DetailsModel(CurrentUser me, TicketService tickets, Settings
     {
         try
         {
-            AttachmentStore.Check(attachments);
+            files.Check(attachments);
             var eventId = tickets.Reply(id, Me.User, body ?? "", note, minutes);
             await files.Save(id, eventId, attachments);
             if (then == "wait" && Me.IsAgent && !note) tickets.SetStatus(id, TicketStatus.Waiting, Me.User);

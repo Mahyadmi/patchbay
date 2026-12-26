@@ -1,0 +1,9 @@
+# Tells render.com how to run the live demo on its free plan.
+services:
+  - type: web
+    name: patchbay-helpdesk
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /health

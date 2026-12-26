@@ -77,13 +77,17 @@ Some decisions worth knowing about:
 
 It is built to run on one computer or a private network. To put it on the internet, run it behind HTTPS with the demo turned off.
 
+## Live demo
+
+The live demo runs from the `Dockerfile` with `PublicDemo` turned on. Each visitor works in a private copy of the demo database, so nobody sees what a stranger typed. A copy is deleted after two hours without use. See `Services/DemoWorkspaces.cs`. `render.yaml` describes the free hosting on Render.
+
 ## Tests
 
 ```
 dotnet run --project tests/Patchbay.Tests
 ```
 
-GitHub also runs them on Windows, macOS and Linux after each push.
+GitHub also runs them on Windows, macOS and Linux after each push, and starts the demo on a tenth of a processor to check it fits a free server.
 
 ## Ideas for later
 

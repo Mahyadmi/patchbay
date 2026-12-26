@@ -15,3 +15,21 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project tests/Patchbay.Tests
+
+  # Builds the live demo and starts it with the small share of a server that a free host gives.
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t patchbay .
+      - name: Start it and sign in
+        run: |
+          docker run -d --name demo --cpus 0.1 --memory 512m -e PORT=10000 -p 10000:10000 patchbay
+          start=$SECONDS
+          until curl -sf localhost:10000/health; do
+            [ $((SECONDS - start)) -lt 240 ] || { docker logs demo; exit 1; }
+            sleep 2
+          done
+          echo " after $((SECONDS - start)) seconds"
+          curl -sf localhost:10000/login | grep -q "Try the demo"
+          docker stats --no-stream demo

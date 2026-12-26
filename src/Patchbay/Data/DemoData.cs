@@ -25,7 +25,7 @@ public static class DemoData
         var audit = new AuditService(db, clock);
         var users = new UserService(db, audit, clock);
         var settings = new SettingsService(db, audit);
-        var notify = new NotificationService(db, new LiveUpdates(), clock);
+        var notify = new NotificationService(db, new DataPaths(""), new LiveUpdates(), clock);
         var tickets = new TicketService(db, settings, notify, users, clock);
         var assets = new AssetService(db, audit, clock);
         var articles = new ArticleService(db, clock);

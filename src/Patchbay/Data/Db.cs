@@ -14,6 +14,8 @@ public sealed record DataPaths(string Root)
     public string Database => Path.Combine(Root, "patchbay.db");
     public string Uploads => Path.Combine(Root, "uploads");
     public string Keys => Path.Combine(Root, "keys");
+    /// <summary>The most that all uploads together may use, or null for no limit.</summary>
+    public long? UploadQuota { get; init; }
 }
 
 /// <summary>

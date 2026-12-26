@@ -14,11 +14,12 @@
 {
     <section class="demo">
         <h2>Try the demo</h2>
-        <p>Pick a person to see what they see.</p>
+        <p>Pick a person to see what they see.@(Model.PublicDemo ? " You get your own private copy, so change anything you like. It is deleted after two hours without use, so please don't enter real personal details." : "")</p>
         @foreach (var (email, name, what) in new[] { (DemoData.AdminEmail, "Priya, admin", "Everything, including settings"), (DemoData.AgentEmail, "Tom, IT agent", "The ticket queue and equipment"), (DemoData.StaffEmail, "Ella, staff", "Only her own tickets") })
         {
             <form method="post"><input type="hidden" name="Email" value="@email"><input type="hidden" name="Password" value="@DemoData.Password">
                 <button class="demo-user"><avatar name="@name.Split(',')[0]" /><span>@name<small>@what</small></span></button></form>
         }
     </section>
+    @if (Model.PublicDemo) { <p class="muted">A portfolio project by Mahyad Mirzabagheri. <a href="https://github.com/Mahyadmi/patchbay">See the code on GitHub</a></p> }
 }

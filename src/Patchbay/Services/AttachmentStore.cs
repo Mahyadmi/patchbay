@@ -17,9 +17,11 @@ public sealed class AttachmentStore(Db db, DataPaths paths, TimeProvider clock)
     public static bool IsImage(string fileName) =>
         Types.TryGetValue(Path.GetExtension(fileName), out var type) && type.StartsWith("image/");
 
-    public static void Check(IReadOnlyCollection<IFormFile> files)
+    public void Check(IReadOnlyCollection<IFormFile> files)
     {
         if (files.Count > MaxFiles) throw new RuleException($"Attach up to {MaxFiles} files at a time.");
+        if (paths.UploadQuota is { } quota && files.Sum(f => f.Length) + Used() > quota)
+            throw new RuleException("This demo has room for 10 MB of files. Try a smaller one.");
         foreach (var file in files)
         {
             if (file.Length > MaxBytes) throw new RuleException($"{file.FileName} is larger than 10 MB. Attach a smaller file.");
@@ -27,6 +29,8 @@ public sealed class AttachmentStore(Db db, DataPaths paths, TimeProvider clock)
                 throw new RuleException($"{file.FileName} can't be attached. Use an image, PDF, Word, Excel, text or zip file.");
         }
     }
+
+    private long Used() => Directory.Exists(paths.Uploads) ? new DirectoryInfo(paths.Uploads).GetFiles().Sum(f => f.Length) : 0;
 
     public async Task Save(long ticketId, long? eventId, IReadOnlyCollection<IFormFile> files)
     {

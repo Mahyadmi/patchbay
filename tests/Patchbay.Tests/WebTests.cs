@@ -34,9 +34,11 @@ public sealed class WebTests
         throw new Exception("src/Patchbay not found");
     }
 
+    internal static string Root => FindRoot();
+
     private static HttpClient Browser() => new(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(Url) };
 
-    private static string Token(string html) => Regex.Match(html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+    internal static string Token(string html) => Regex.Match(html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
 
     private static async Task<HttpResponseMessage> Post(HttpClient http, string page, string url, Dictionary<string, string> fields)
     {

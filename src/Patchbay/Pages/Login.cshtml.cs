@@ -6,7 +6,8 @@ namespace Patchbay.Pages;
 public sealed class LoginModel(UserService users, CurrentUser me, IConfiguration config) : PageModel
 {
     public string Email { get; private set; } = "";
-    public bool Demo => config.GetValue<bool>("Demo");
+    public bool PublicDemo => config.GetValue<bool>("PublicDemo");
+    public bool Demo => PublicDemo || config.GetValue<bool>("Demo");
 
     public IActionResult OnGet()
     {

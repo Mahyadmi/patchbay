@@ -6,25 +6,25 @@ namespace Patchbay.Services;
 /// <summary>Keeps track of open browser tabs so messages can be pushed to them instantly.</summary>
 public sealed class LiveUpdates
 {
-    private readonly ConcurrentDictionary<Guid, (long UserId, Channel<string> Channel)> _tabs = new();
+    private readonly ConcurrentDictionary<Guid, (string Workspace, long UserId, Channel<string> Channel)> _tabs = new();
 
-    public (Guid Id, ChannelReader<string> Reader) Connect(long userId)
+    public (Guid Id, ChannelReader<string> Reader) Connect(DataPaths workspace, long userId)
     {
         var id = Guid.NewGuid();
         var channel = Channel.CreateBounded<string>(new BoundedChannelOptions(20) { FullMode = BoundedChannelFullMode.DropOldest });
-        _tabs[id] = (userId, channel);
+        _tabs[id] = (workspace.Root, userId, channel);
         return (id, channel.Reader);
     }
 
     public void Disconnect(Guid id) => _tabs.TryRemove(id, out _);
 
-    public void Push(long userId, string text)
+    public void Push(DataPaths workspace, long userId, string text)
     {
-        foreach (var tab in _tabs.Values.Where(t => t.UserId == userId)) tab.Channel.Writer.TryWrite(text);
+        foreach (var tab in _tabs.Values.Where(t => t.UserId == userId && t.Workspace == workspace.Root)) tab.Channel.Writer.TryWrite(text);
     }
 }
 
-public sealed class NotificationService(Db db, LiveUpdates live, TimeProvider clock)
+public sealed class NotificationService(Db db, DataPaths workspace, LiveUpdates live, TimeProvider clock)
 {
     public void Send(IEnumerable<long?> to, long? except, string text, string url)
     {
@@ -32,7 +32,7 @@ public sealed class NotificationService(Db db, LiveUpdates live, TimeProvider cl
         {
             db.Insert("INSERT INTO notifications (user_id, text, url, created_at) VALUES (@userId, @text, @url, @now)",
                 new { userId, text, url, now = clock.GetUtcNow().UtcDateTime });
-            live.Push(userId, text);
+            live.Push(workspace, userId, text);
         }
     }
 

@@ -52,13 +52,13 @@ public static class Api
         });
 
         // Server-Sent Events: the browser keeps this open and we write to it when something happens.
-        api.MapGet("/events", async (HttpContext http, CurrentUser me, LiveUpdates live, IHostApplicationLifetime app) =>
+        api.MapGet("/events", async (HttpContext http, CurrentUser me, DataPaths workspace, LiveUpdates live, IHostApplicationLifetime app) =>
         {
             http.Response.ContentType = "text/event-stream";
             http.Response.Headers.CacheControl = "no-store";
             var userId = me.Id;
             http.RequestServices.GetRequiredService<Db>().Dispose(); // don't hold a connection for hours
-            var (id, messages) = live.Connect(userId);
+            var (id, messages) = live.Connect(workspace, userId);
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, app.ApplicationStopping);
             try
             {
