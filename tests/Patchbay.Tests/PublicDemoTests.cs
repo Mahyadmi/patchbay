@@ -65,7 +65,10 @@ public sealed class PublicDemoTests
     [Test] public async Task An_old_session_gets_a_fresh_copy_instead_of_an_error()
     {
         var http = await Visitor(DemoData.StaffEmail);
-        foreach (var folder in Directory.GetDirectories(Path.Combine(Data, "visitors"))) Directory.Delete(folder, true);
+        foreach (var folder in Directory.GetDirectories(Path.Combine(Data, "visitors")))
+            for (var i = 0; ; i++)
+                // Windows refuses until the app has closed the file, which can be just after it answers.
+                try { Directory.Delete(folder, true); break; } catch (IOException) when (i < 50) { await Task.Delay(100); }
         Check.Equal(HttpStatusCode.OK, (await http.GetAsync("/")).StatusCode);
     }
 

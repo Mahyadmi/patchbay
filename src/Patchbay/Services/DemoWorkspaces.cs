@@ -91,7 +91,7 @@ public sealed class DemoWorkspaces(DataPaths root, TimeProvider clock, ILogger<D
     private void TryDelete(string folder)
     {
         try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-        catch (IOException e) { log.LogWarning("Could not delete {Folder}: {Reason}", folder, e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning("Could not delete {Folder}: {Reason}", folder, e.Message); }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stop)
