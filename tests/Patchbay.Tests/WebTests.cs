@@ -140,6 +140,8 @@ public sealed class WebTests
         // app.js fills in the form through these, so a rename must not break it quietly.
         foreach (var hook in new[] { "data-new-ticket", "data-prefilled hidden", "data-name=\"Security\"", "name=\"Impact\" value=\"Low\"", "name=\"Urgency\" value=\"High\"" })
             Check.True(page.Contains(hook), hook);
+        // The guide search must not send text that a link filled in before the person has read it.
+        Check.True((await http.GetStringAsync("/js/app.js")).Contains("guideInput.value && !newTicket?.dataset.filled"), "the guide search would send the title early");
     }
 
     [Test] public async Task Staff_are_kept_out_of_team_pages()
