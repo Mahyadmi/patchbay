@@ -2,7 +2,7 @@
 
 A helpdesk system for a small IT team, built with C# and ASP.NET Core. Staff report problems, the IT team works through them against a deadline, and admins manage people, equipment and settings.
 
-**[Try the live demo](https://patchbay-helpdesk.onrender.com)**. Choose a person to sign in as, no account needed. It runs on a free server that sleeps when nobody is using it, so the first page can take about a minute.
+**[Try the live demo](https://helpdesk.mahyad.uk)**. Choose a person to sign in as, no account needed. It runs on a free server that sleeps when nobody is using it, so the first page can take about a minute.
 
 ![Dashboard with open tickets shown as ports on a network patch panel](docs/dashboard.png)
 
