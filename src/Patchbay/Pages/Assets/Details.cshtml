@@ -1,0 +1,14 @@
+@page "/assets/{id:long}"
+@model Patchbay.Pages.Assets.DetailsModel
+@{ var a = Model.Asset; ViewData["Title"] = $"{a.Tag} {a.Name}"; string Day(DateOnly? d) => d?.ToString("d MMMM yyyy") ?? "Not recorded"; }
+<a class="back" href="/assets"><icon name="arrow-left" />Equipment</a>
+<div class="page-head"><div><h1>@a.Name</h1><p>@a.Tag <span class="status asset-@a.Status.ToString().ToLowerInvariant()">@Labels.Of(a.Status)</span></p></div>
+    <div class="actions"><a class="button" href="/assets/edit/@a.Id"><icon name="pencil" />Edit</a><a class="button primary" href="/tickets/new?asset=@a.Id@(a.OwnerId is { } o ? $"&requester={o}" : "")">Raise a ticket</a></div></div>
+<div class="columns side-first">
+    <section class="card"><h2>Record</h2><dl class="pairs">
+        <div><dt>Type</dt><dd>@Labels.Of(a.Kind)</dd></div><div><dt>Serial</dt><dd>@a.Serial</dd></div><div><dt>Used by</dt><dd>@(a.OwnerName ?? "Nobody")</dd></div>
+        <div><dt>Location</dt><dd>@a.Location</dd></div><div><dt>Bought</dt><dd>@Day(a.PurchasedOn)</dd></div><div><dt>Warranty until</dt><dd>@Day(a.WarrantyUntil)</dd></div>
+        @if (a.Notes != "") { <div><dt>Notes</dt><dd>@a.Notes</dd></div> }
+    </dl></section>
+    <section><h2>Ticket history</h2><partial name="_TicketRows" model="Model.History" view-data='new ViewDataDictionary(ViewData) { ["Empty"] = "No tickets about this item." }' /></section>
+</div>

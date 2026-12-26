@@ -1,0 +1,68 @@
+@model IndexModel
+@{
+    const int perPage = 96;
+    var ports = Model.Open.Count <= 48 ? 48 : perPage;
+    var overdue = Model.Count(SlaState.Overdue);
+    var soon = Model.Count(SlaState.DueSoon);
+    var headline = Model.Open.Count == 0 ? "No open tickets" : overdue > 0 ? $"{overdue} {(overdue == 1 ? "ticket is" : "tickets are")} overdue"
+        : soon > 0 ? $"{soon} {(soon == 1 ? "ticket is" : "tickets are")} due soon" : "Every ticket is on track";
+}
+<div class="page-head"><div><h1>@headline</h1><p>@Model.Open.Count open @(Model.Open.Count == 1 ? "ticket" : "tickets"), most urgent first</p></div></div>
+
+<section class="panel" aria-label="Open tickets as ports on a patch panel">
+    <div class="panel-ears" aria-hidden="true"></div>
+    <div class="panel-body">
+        <ol class="ports">
+            @for (var i = 0; i < ports; i++)
+            {
+                if (i < Model.Open.Count)
+                {
+                    var t = Model.Open[i];
+                    var state = t.Sla(Model.Now);
+                    <li><a class="port live sla-@state.ToString().ToLowerInvariant()" href="/tickets/@t.Id" data-port data-ref="@t.Ref" data-title="@t.Title" data-state="@Labels.Of(state)" data-left="@SlaBadgeTagHelper.Text(t, Model.Now)" data-who="@(t.AssigneeName ?? "Nobody yet")" aria-label="@t.Ref, @t.Title, @Labels.Of(state)"><i class="led"></i><span class="jack"></span></a></li>
+                }
+                else
+                {
+                    <li aria-hidden="true"><span class="port"><i class="led"></i><span class="jack"></span></span></li>
+                }
+            }
+        </ol>
+        <div class="panel-strip">
+            <p data-port-info><span class="hint">Each lit port is an open ticket. Select one to open it.</span></p>
+            <ul class="legend">
+                <li class="sla-overdue"><i class="led"></i>Overdue <b>@overdue</b></li>
+                <li class="sla-duesoon"><i class="led"></i>Due soon <b>@soon</b></li>
+                <li class="sla-ontrack"><i class="led"></i>On track <b>@Model.Count(SlaState.OnTrack)</b></li>
+                <li class="sla-paused"><i class="led"></i>Waiting <b>@Model.Count(SlaState.Paused)</b></li>
+            </ul>
+        </div>
+    </div>
+    <div class="panel-ears" aria-hidden="true"></div>
+</section>
+
+<div class="columns two">
+    <section>
+        <div class="section-head"><h2>Needs an owner</h2><a href="/tickets?view=unassigned">See all</a></div>
+        <partial name="_TicketRows" model="Model.Unassigned" view-data='new ViewDataDictionary(ViewData) { ["Empty"] = "Every open ticket has an owner." }' />
+    </section>
+    <section>
+        <div class="section-head"><h2>Your tickets</h2><a href="/tickets?view=mine">See all</a></div>
+        <partial name="_TicketRows" model="Model.Mine" view-data='new ViewDataDictionary(ViewData) { ["Empty"] = "Nothing is assigned to you. Take one from the list." }' />
+    </section>
+</div>
+
+<div class="columns chart-side">
+    <section class="card">
+        <div class="section-head"><h2>Raised and resolved, last 30 days</h2><a href="/reports">Open reports</a></div>
+        <partial name="_DailyChart" model="Model.Daily" />
+    </section>
+    <section class="card facts">
+        <h2>Last 7 days</h2>
+        <dl>
+            <div><dt>Raised</dt><dd>@Model.Week.Opened</dd></div>
+            <div><dt>Resolved</dt><dd>@Model.Week.Resolved</dd></div>
+            <div><dt>Resolved on time</dt><dd>@(Model.Week.OnTimePercent is { } p ? $"{p}%" : "No data")</dd></div>
+            <div><dt>Average rating</dt><dd>@(Model.Week.Rating is { } r ? $"{r:0.0} / 5" : "No ratings")</dd></div>
+        </dl>
+    </section>
+</div>

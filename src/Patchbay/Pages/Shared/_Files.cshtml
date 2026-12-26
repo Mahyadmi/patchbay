@@ -1,0 +1,11 @@
+@model List<Attachment>
+@if (Model.Count > 0)
+{
+    <ul class="files">
+        @foreach (var a in Model)
+        {
+            <li>@if (AttachmentStore.IsImage(a.FileName)) { <a href="/attachments/@a.Id" target="_blank" rel="noopener"><img src="/attachments/@a.Id" alt="@a.FileName" loading="lazy"></a> }
+            else { <a class="file" href="/attachments/@a.Id"><icon name="paperclip" />@a.FileName<small>@Labels.Size(a.SizeBytes)</small></a> }</li>
+        }
+    </ul>
+}

@@ -1,0 +1,24 @@
+@page "/login"
+@attribute [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
+@model LoginModel
+@{ Layout = "_Plain"; ViewData["Title"] = "Sign in"; }
+<h1>Sign in</h1>
+<partial name="_Errors" />
+<form method="post" class="stack" id="sign-in">
+    <label class="field"><span>Work email</span><input type="email" name="Email" value="@Model.Email" autocomplete="username" required autofocus></label>
+    <label class="field"><span>Password</span><input type="password" name="Password" autocomplete="current-password" required></label>
+    <label class="check"><input type="checkbox" name="Remember" value="true"> Keep me signed in</label>
+    <button class="button primary wide">Sign in</button>
+</form>
+@if (Model.Demo)
+{
+    <section class="demo">
+        <h2>Try the demo</h2>
+        <p>Pick a person to see what they see.</p>
+        @foreach (var (email, name, what) in new[] { (DemoData.AdminEmail, "Priya, admin", "Everything, including settings"), (DemoData.AgentEmail, "Tom, IT agent", "The ticket queue and equipment"), (DemoData.StaffEmail, "Ella, staff", "Only her own tickets") })
+        {
+            <form method="post"><input type="hidden" name="Email" value="@email"><input type="hidden" name="Password" value="@DemoData.Password">
+                <button class="demo-user"><avatar name="@name.Split(',')[0]" /><span>@name<small>@what</small></span></button></form>
+        }
+    </section>
+}

@@ -1,0 +1,8 @@
+@page "/admin/activity"
+@model Patchbay.Pages.Admin.ActivityModel
+@{ ViewData["Title"] = "Activity log"; }
+<div class="page-head"><div><h1>Activity log</h1><p>Changes to people, equipment and settings. Nobody can edit this list.</p></div></div>
+<div class="table-card"><table class="table activity"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Detail</th></tr></thead><tbody>
+@foreach (var a in Model.Items) { <tr><td class="nowrap muted">@a.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</td><td class="nowrap">@(a.UserName ?? "Patchbay")</td><td class="nowrap">@a.Action</td><td>@a.Detail</td></tr> }
+</tbody></table></div>
+<div class="pager">@if (Model.P > 1) { <a class="button small" href="?p=@(Model.P - 1)">Newer</a> }@if (Model.Items.Count == Patchbay.Pages.Admin.ActivityModel.Size) { <a class="button small" href="?p=@(Model.P + 1)">Older</a> }</div>

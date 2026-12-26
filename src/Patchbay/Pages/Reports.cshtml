@@ -1,0 +1,21 @@
+@page "/reports"
+@model ReportsModel
+@{ ViewData["Title"] = "Reports"; var most = Math.Max(1, Model.Categories.Select(c => c.Count).DefaultIfEmpty().Max()); }
+<div class="page-head"><h1>Reports</h1><nav class="tabs small" aria-label="Period">@foreach (var d in new[] { 7, 30, 90 }) { <a href="/reports?days=@d" aria-current="@(Model.Days == d ? "page" : "false")">@d days</a> }</nav></div>
+<dl class="figures">
+    <div><dt>Raised</dt><dd>@Model.Totals.Opened</dd></div>
+    <div><dt>Resolved</dt><dd>@Model.Totals.Resolved</dd></div>
+    <div><dt>Resolved on time</dt><dd>@(Model.Totals.OnTimePercent is { } p ? $"{p}%" : "No data")</dd></div>
+    <div><dt>Average first reply</dt><dd>@(Model.FirstReply is { } r ? Labels.Duration(r) : "No data")</dd></div>
+    <div><dt>Average rating</dt><dd>@(Model.Totals.Rating is { } s ? $"{s:0.0}" : "None")@if (Model.Totals.Rated > 0) { <small>from @Model.Totals.Rated</small> }</dd></div>
+</dl>
+<section class="card"><h2>Raised and resolved each day</h2><partial name="_DailyChart" model="Model.Daily" /></section>
+<div class="columns team">
+    <section class="card"><h2>What people need help with</h2>
+        <ul class="bars-list">@foreach (var c in Model.Categories) { <li><span>@c.Name</span><span class="track"><i style="width:@(100 * c.Count / most)%"></i></span><b>@c.Count</b></li> }</ul>
+        @if (Model.Categories.Count == 0) { <p class="empty">No tickets in this period.</p> }
+    </section>
+    <section class="card"><h2>IT team</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>Name</th><th class="num">Open now</th><th class="num">Resolved</th><th class="num">On time</th><th class="num">Time logged</th><th class="num">Rating</th></tr></thead><tbody>
+        @foreach (var a in Model.Agents) { <tr><td class="nowrap">@a.Name</td><td class="num">@a.Open</td><td class="num">@a.Resolved</td><td class="num">@(a.Resolved == 0 ? "" : $"{100 * a.OnTime / a.Resolved}%")</td><td class="num nowrap">@Labels.Duration(a.Minutes)</td><td class="num">@(a.Rating?.ToString("0.0"))</td></tr> }
+    </tbody></table></div></section>
+</div>

@@ -1,0 +1,24 @@
+@page "/admin/settings"
+@model Patchbay.Pages.Admin.SettingsModel
+@{ ViewData["Title"] = "Settings"; var s = Model.Settings; string H(int m) => (m / 60.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); }
+<div class="medium"><h1>Settings</h1>
+<form method="post" asp-page-handler="General" class="card stack"><h2>Company and opening hours</h2>
+    <label class="field"><span>Company name</span><input name="company" value="@s.Company" required maxlength="80"></label>
+    <div class="two-fields"><label class="field"><span>Opens</span><input type="time" name="start" value="@s.Hours.Start.ToString("HH\\:mm")" required></label><label class="field"><span>Closes</span><input type="time" name="end" value="@s.Hours.End.ToString("HH\\:mm")" required></label></div>
+    <fieldset><legend>Working days</legend><div class="choices row days">@foreach (var d in new[] { 1, 2, 3, 4, 5, 6, 0 }) { <label class="choice"><input type="checkbox" name="days" value="@d" checked="@s.Hours.Days.Contains((DayOfWeek)d)"><span>@(((DayOfWeek)d).ToString()[..3])</span></label> }</div></fieldset>
+    <p class="muted">Ticket targets only count time while the helpdesk is open.</p>
+    <div class="actions"><button class="button primary">Save settings</button></div></form>
+
+<section class="card" id="targets"><h2>Targets in working hours</h2>
+    @foreach (var t in s.Targets()) { <form method="post" asp-page-handler="Target" class="line-form"><input type="hidden" name="priority" value="@t.Priority"><priority-badge value="@t.Priority" /><label>First reply <input type="number" name="response" value="@H(t.ResponseMinutes)" min="0.08" step="any" required> h</label><label>Fix <input type="number" name="resolve" value="@H(t.ResolveMinutes)" min="0.08" step="any" required> h</label><button class="button small">Save</button></form> }
+</section>
+
+<section class="card" id="categories"><h2>Categories</h2>
+    @foreach (var c in s.Categories(true)) { <form method="post" asp-page-handler="Category" class="line-form"><input type="hidden" name="id" value="@c.Id"><input name="name" value="@c.Name" aria-label="Name" required maxlength="40"><input class="grow" name="hint" value="@c.Hint" aria-label="Description" maxlength="100"><label class="check"><input type="checkbox" name="active" value="true" checked="@c.IsActive"> Visible</label><button class="button small">Save</button></form> }
+    <form method="post" asp-page-handler="Category" class="line-form add"><input type="hidden" name="active" value="true"><input name="name" placeholder="New category" aria-label="New category name" required maxlength="40"><input class="grow" name="hint" placeholder="What belongs in it" aria-label="Description" maxlength="100"><button class="button small">Add</button></form>
+</section>
+
+<section class="card" id="replies"><h2>Saved replies</h2>
+    @foreach (var r in s.CannedReplies()) { <details class="reply-edit"><summary>@r.Title</summary><form method="post" asp-page-handler="Canned" class="stack"><input type="hidden" name="id" value="@r.Id"><input name="title" value="@r.Title" aria-label="Title" required maxlength="80"><textarea name="body" rows="3" aria-label="Text" required maxlength="4000">@r.Body</textarea><div class="actions"><button class="button small primary">Save</button><button class="button small danger" formaction="/admin/settings?handler=DeleteCanned" formnovalidate>Delete</button></div></form></details> }
+    <details class="reply-edit"><summary>Add a saved reply</summary><form method="post" asp-page-handler="Canned" class="stack"><input name="title" placeholder="Title" aria-label="Title" required maxlength="80"><textarea name="body" rows="3" placeholder="Text" aria-label="Text" required maxlength="4000"></textarea><div class="actions"><button class="button small primary">Add</button></div></form></details>
+</section></div>

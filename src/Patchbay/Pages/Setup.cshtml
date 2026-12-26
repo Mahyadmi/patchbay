@@ -1,0 +1,13 @@
+@page "/setup"
+@model SetupModel
+@{ Layout = "_Plain"; ViewData["Title"] = "Set up"; }
+<h1>Set up your helpdesk</h1>
+<p>Create the first admin account. You can add everyone else afterwards.</p>
+<partial name="_Errors" />
+<form method="post" class="stack">
+    <label class="field"><span>Company name</span><input name="company" required maxlength="80"></label>
+    <label class="field"><span>Your name</span><input name="name" required maxlength="100" autocomplete="name"></label>
+    <label class="field"><span>Work email</span><input type="email" name="email" required autocomplete="username"></label>
+    <label class="field"><span>Password</span><input type="password" name="password" required minlength="10" autocomplete="new-password"><small>At least 10 characters</small></label>
+    <button class="button primary wide">Create helpdesk</button>
+</form>

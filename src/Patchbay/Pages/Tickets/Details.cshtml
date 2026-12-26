@@ -1,0 +1,159 @@
+@page "/tickets/{id:long}"
+@model Patchbay.Pages.Tickets.DetailsModel
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = $"{t.Ref} {t.Title}";
+    var agent = Model.Me.IsAgent;
+}
+<a class="back" href="/tickets"><icon name="arrow-left" />@(agent ? "Tickets" : "My tickets")</a>
+<div class="ticket">
+<article class="thread">
+    <header>
+        <p class="ref">@t.Ref</p>
+        <h1>@t.Title</h1>
+        <div class="badges"><status-badge value="@t.Status" /><priority-badge value="@t.Priority" /><sla-badge ticket="t" /></div>
+    </header>
+
+    @if (t.Status == TicketStatus.Resolved && Model.IsMine)
+    {
+        <section class="notice good"><icon name="circle-check" /><div>
+            <h2>Is it fixed?</h2><p>@t.Resolution</p>
+            <div class="actions">
+                <form method="post" asp-page-handler="Status"><button class="button primary" name="to" value="Closed">Yes, close it</button></form>
+                <form method="post" asp-page-handler="Status"><button class="button" name="to" value="InProgress">No, reopen it</button></form>
+            </div></div>
+        </section>
+    }
+    else if (t.Resolution != "")
+    {
+        <section class="notice good"><icon name="circle-check" /><div><h2>How it was fixed</h2><p>@t.Resolution</p></div></section>
+    }
+    @if (t.Status == TicketStatus.Waiting && Model.IsMine)
+    {
+        <section class="notice"><icon name="message-circle-question-mark" /><div><h2>IT needs an answer from you</h2><p>Reply below and the ticket carries on.</p></div></section>
+    }
+    @if (!t.IsOpen && Model.IsMine && t.Rating is null)
+    {
+        <form method="post" asp-page-handler="Rate" class="card rate">
+            <h2>How was the help?</h2>
+            <div class="stars">@for (var i = 5; i >= 1; i--) { <input type="radio" name="rating" value="@i" id="star@(i)" required><label for="star@(i)" title="@i out of 5"><span class="sr">@i out of 5</span><icon name="star" /></label> }</div>
+            <input name="comment" maxlength="500" placeholder="Anything to add? (optional)" aria-label="Comment">
+            <button class="button">Send rating</button>
+        </form>
+    }
+
+    <ol class="timeline">
+        <li class="message requester">
+            <avatar name="@t.RequesterName" />
+            <div class="bubble"><header><strong>@t.RequesterName</strong><when utc="t.CreatedAt" /></header>
+                <div class="prose">@Markdown.Render(t.Description)</div>
+                <partial name="_Files" model="Model.Files.Where(f => f.EventId is null).ToList()" />
+            </div>
+        </li>
+        @foreach (var e in Model.Events)
+        {
+            if (e.Kind == EventKind.Change)
+            {
+                <li class="change"><span></span><p>@(e.UserName ?? "Patchbay") @e.Body <when utc="e.CreatedAt" /></p></li>
+            }
+            else
+            {
+                <li class="message @(e.Kind == EventKind.Note ? "note" : e.UserId == t.RequesterId ? "requester" : "agent")">
+                    <avatar name="@e.UserName" />
+                    <div class="bubble"><header><strong>@e.UserName</strong>@if (e.Kind == EventKind.Note) { <span class="tag"><icon name="lock" />IT team only</span> }<when utc="e.CreatedAt" />@if (agent && e.MinutesSpent > 0) { <span class="muted">@e.MinutesSpent min spent</span> }</header>
+                        <div class="prose">@Markdown.Render(e.Body)</div>
+                        <partial name="_Files" model="Model.Files.Where(f => f.EventId == e.Id).ToList()" />
+                    </div>
+                </li>
+            }
+        }
+    </ol>
+    <span id="latest"></span>
+    @if (t.Status == TicketStatus.Closed && !agent)
+    {
+        <p class="empty">This ticket is closed. <a href="/tickets/new">Raise a new one</a> if you need more help.</p>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Reply" enctype="multipart/form-data" class="composer" data-composer data-draft="ticket-@t.Id">
+            @if (agent)
+            {
+                <div class="composer-tabs" role="radiogroup" aria-label="Who can see this">
+                    <label><input type="radio" name="note" value="false" checked="@(t.Status != TicketStatus.Closed)" disabled="@(t.Status == TicketStatus.Closed)">Reply to @t.RequesterName.Split(' ')[0]</label>
+                    <label><input type="radio" name="note" value="true" checked="@(t.Status == TicketStatus.Closed)">Note for the IT team</label>
+                    <select data-canned aria-label="Insert a saved reply"><option value="">Insert a saved reply</option>@foreach (var c in Model.Canned) { <option value="@c.Body">@c.Title</option> }</select>
+                </div>
+            }
+            <textarea name="body" rows="4" required maxlength="20000" placeholder="Write a message" aria-label="Message" data-reply-box></textarea>
+            <div class="composer-foot">
+                <label class="attach"><icon name="paperclip" /><span data-file-label>Attach files</span><input type="file" name="attachments" multiple accept="@string.Join(',', AttachmentStore.Types.Keys)"></label>
+                @if (agent) { <label class="minutes">Time spent <input type="number" name="minutes" min="0" max="1440" value="0"> min</label> }
+                <div class="send">
+                @if (agent && StatusRules.CanMove(t.Status, TicketStatus.Waiting)) { <button class="button" name="then" value="wait" data-reply-only>Send and wait for answer</button> }
+                <button class="button primary" data-send>Send reply</button></div>
+            </div>
+        </form>
+    }
+</article>
+
+<aside class="side">
+    @if (agent)
+    {
+        <section class="card">
+            <h2>Next step</h2>
+            <form method="post" asp-page-handler="Assign" data-auto-submit><label class="field"><span>Owner</span><select name="assignee"><option value="">Nobody yet</option>@foreach (var a in Model.Agents) { <option value="@a.Id" selected="@(a.Id == t.AssigneeId)">@a.Name</option> }</select></label><noscript><button class="button small">Save</button></noscript></form>
+            @if (t.AssigneeId != Model.Me.Id && t.IsOpen) { <form method="post" asp-page-handler="Assign"><button class="button wide" name="assignee" value="@Model.Me.Id"><icon name="hand" />Take this ticket</button></form> }
+            @foreach (var next in StatusRules.NextFrom(t.Status).Where(s => s is not TicketStatus.Resolved))
+            {
+                <form method="post" asp-page-handler="Status"><button class="button wide" name="to" value="@next">@(next switch { TicketStatus.InProgress when !t.IsOpen => "Reopen", TicketStatus.InProgress => "Start work", TicketStatus.Closed => "Close", _ => "Wait for reply" })</button></form>
+            }
+            @if (StatusRules.CanMove(t.Status, TicketStatus.Resolved)) { <button class="button primary wide" type="button" data-open-dialog="resolve"><icon name="check" />Resolve</button> }
+        </section>
+    }
+    <section class="card">
+        <h2>Targets</h2>
+        <dl class="pairs">
+            <div><dt>First reply</dt><dd>@if (t.RespondedAt is { } responded) { <span class="sla @(responded <= t.RespondBy ? "sla-done" : "sla-overdue")"><i class="led"></i>@(responded <= t.RespondBy ? "On time" : "Late")</span> } else { <span title="@t.RespondBy.ToLocalTime().ToString("ddd d MMM, HH:mm")" class="sla @(Model.Now > t.RespondBy ? "sla-overdue" : "sla-ontrack")"><i class="led"></i>by @t.RespondBy.ToLocalTime().ToString("ddd HH:mm")</span> }</dd></div>
+            <div><dt>Fixed by</dt><dd>@t.DueAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</dd></div>
+            @if (t.Status == TicketStatus.Waiting) { <div><dt>Clock</dt><dd>Paused until they reply</dd></div> }
+            @if (agent && Model.Events.Sum(e => e.MinutesSpent) is > 0 and var spent) { <div><dt>Time spent</dt><dd>@Labels.Duration(spent)</dd></div> }
+            @if (t.Rating is { } stars) { <div><dt>Rating</dt><dd>@stars out of 5@(t.RatingComment != "" ? $": {t.RatingComment}" : "")</dd></div> }
+        </dl>
+    </section>
+    <section class="card">
+        <div class="section-head"><h2>Details</h2>@if (agent) { <button class="text-button" type="button" data-open-dialog="edit">Edit</button> }</div>
+        <dl class="pairs">
+            <div><dt>Category</dt><dd>@t.CategoryName</dd></div>
+            <div><dt>Affects</dt><dd>@Labels.Impact(t.Impact)</dd></div>
+            <div><dt>Work</dt><dd>@Labels.Urgency(t.Urgency)</dd></div>
+            <div><dt>Equipment</dt><dd>@if (t.AssetId is null) { <text>None linked</text> } else if (agent) { <a href="/assets/@t.AssetId">@t.AssetName (@t.AssetTag)</a> } else { <text>@t.AssetName (@t.AssetTag)</text> }</dd></div>
+            @if (!agent) { <div><dt>Owner</dt><dd>@(t.AssigneeName ?? "Nobody yet")</dd></div> }
+            @if (Model.Tags.Count > 0) { <div><dt>Tags</dt><dd class="tag-list">@foreach (var tag in Model.Tags) { <a class="tag" href="/tickets?view=all&tag=@tag">@tag</a> }</dd></div> }
+        </dl>
+    </section>
+    @if (agent)
+    {
+        <section class="card person"><avatar name="@Model.Requester.Name" /><div><strong>@Model.Requester.Name</strong><small>@Model.Requester.Department</small><a href="mailto:@Model.Requester.Email">@Model.Requester.Email</a><a href="/tickets?view=all&q=@Uri.EscapeDataString(Model.Requester.Name)">Their other tickets</a></div></section>
+    }
+</aside>
+</div>
+
+@if (agent)
+{
+    <dialog data-dialog="resolve" aria-labelledby="resolve-title"><form method="post" asp-page-handler="Status" class="stack">
+        <h2 id="resolve-title">Resolve @t.Ref</h2>
+        <label class="field"><span>How was it fixed?</span><textarea name="resolution" rows="4" required maxlength="2000"></textarea><small>@t.RequesterName.Split(' ')[0] will see this and be asked if it worked.</small></label>
+        <div class="actions"><button class="button primary" name="to" value="Resolved">Resolve</button><button class="button" type="button" data-close-dialog>Cancel</button></div>
+    </form></dialog>
+    <dialog data-dialog="edit" aria-labelledby="edit-title"><form method="post" asp-page-handler="Edit" class="stack">
+        <h2 id="edit-title">Edit details</h2>
+        <label class="field"><span>Category</span><select name="category">@foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(c.Id == t.CategoryId)">@c.Name</option> }</select></label>
+        <div class="two-fields">
+            <label class="field"><span>Affects</span><select name="impact">@foreach (var l in Enum.GetValues<Level>()) { <option value="@l" selected="@(l == t.Impact)">@Labels.Impact(l)</option> }</select></label>
+            <label class="field"><span>Work</span><select name="urgency">@foreach (var l in Enum.GetValues<Level>()) { <option value="@l" selected="@(l == t.Urgency)">@Labels.Urgency(l)</option> }</select></label>
+        </div>
+        <label class="field"><span>Equipment</span><select name="asset"><option value="">None linked</option>@foreach (var a in Model.Assets) { <option value="@a.Id" selected="@(a.Id == t.AssetId)">@a.Tag, @a.Name@(a.OwnerName is null ? "" : $" ({a.OwnerName})")</option> }</select></label>
+        <label class="field"><span>Tags</span><input name="tags" value="@string.Join(", ", Model.Tags)"><small>Separate tags with commas</small></label>
+        <div class="actions"><button class="button primary">Save</button><button class="button" type="button" data-close-dialog>Cancel</button></div>
+    </form></dialog>
+}

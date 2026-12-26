@@ -1,0 +1,29 @@
+@page "/board"
+@model BoardModel
+@{ ViewData["Title"] = "Board"; }
+<div class="page-head"><div><h1>Board</h1><p>Drag a ticket to change its status, or use the menu on the card.</p></div>
+    <form method="get" data-auto-submit><select name="assignee" aria-label="Owner"><option value="">Everyone's tickets</option>@foreach (var a in Model.Agents) { <option value="@a.Id" selected="@(a.Id == Model.Assignee)">@a.Name</option> }</select><noscript><button class="button">Apply</button></noscript></form>
+</div>
+<div class="board" data-board>
+    @foreach (var (status, items) in Model.Columns)
+    {
+        <section class="lane" data-lane="@status" data-lane-name="@Labels.Of(status)">
+            <h2><status-badge value="@status" /><span data-lane-count>@items.Count</span></h2>
+            <div class="lane-body" data-lane-body>
+                @foreach (var t in items)
+                {
+                    <article class="ticket-card" draggable="true" data-card="@t.Id" data-status="@t.Status" data-next="@string.Join(',', StatusRules.NextFrom(t.Status).Where(s => s != TicketStatus.Closed))">
+                        <a href="/tickets/@t.Id" draggable="false">@t.Title</a>
+                        <p>@t.Ref, @t.RequesterName</p>
+                        <footer><priority-badge value="@t.Priority" />@if (t.IsOpen) { <sla-badge ticket="t" /> }@if (t.AssigneeName is not null) { <span title="@t.AssigneeName"><avatar name="@t.AssigneeName" /></span> }</footer>
+                        <button class="icon-button small" type="button" data-move aria-label="Move @t.Ref"><icon name="ellipsis-vertical" /></button>
+                    </article>
+                }
+            </div>
+        </section>
+    }
+</div>
+<dialog data-dialog="move"><form method="dialog" class="stack"><h2>Move ticket</h2><div class="stack" data-move-options></div><button class="button" type="button" data-close-dialog>Cancel</button></form></dialog>
+<dialog data-dialog="board-resolve"><form class="stack" data-resolve-form><h2>Resolve ticket</h2>
+    <label class="field"><span>How was it fixed?</span><textarea name="resolution" rows="4" required maxlength="2000"></textarea></label>
+    <div class="actions"><button class="button primary">Resolve</button><button class="button" type="button" data-close-dialog>Cancel</button></div></form></dialog>

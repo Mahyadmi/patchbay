@@ -1,0 +1,17 @@
+@page "/assets/edit/{id:long?}"
+@model Patchbay.Pages.Assets.EditModel
+@{ var a = Model.Asset; ViewData["Title"] = a.Id == 0 ? "Add equipment" : "Edit equipment"; }
+<div class="narrow"><h1>@ViewData["Title"]</h1><partial name="_Errors" />
+<form method="post" class="stack roomy">
+    <div class="two-fields"><label class="field"><span>Asset tag</span><input name="tag" value="@a.Tag" required maxlength="30" placeholder="LAP-042"></label>
+        <label class="field"><span>Type</span><select name="kind">@foreach (var k in Enum.GetValues<AssetKind>()) { <option value="@k" selected="@(a.Kind == k)">@Labels.Of(k)</option> }</select></label></div>
+    <label class="field"><span>Name</span><input name="name" value="@a.Name" required maxlength="100" placeholder="Dell Latitude 5450"></label>
+    <div class="two-fields"><label class="field"><span>Serial number</span><input name="serial" value="@a.Serial" maxlength="60"></label>
+        <label class="field"><span>Location</span><input name="location" value="@a.Location" maxlength="80"></label></div>
+    <div class="two-fields"><label class="field"><span>Status</span><select name="status">@foreach (var s in Enum.GetValues<AssetStatus>()) { <option value="@s" selected="@(a.Status == s)">@Labels.Of(s)</option> }</select></label>
+        <label class="field"><span>Used by</span><select name="owner"><option value="">Nobody</option>@foreach (var u in Model.People) { <option value="@u.Id" selected="@(a.OwnerId == u.Id)">@u.Name</option> }</select></label></div>
+    <div class="two-fields"><label class="field"><span>Bought on</span><input type="date" name="purchased" value="@a.PurchasedOn?.ToString("yyyy-MM-dd")"></label>
+        <label class="field"><span>Warranty until</span><input type="date" name="warranty" value="@a.WarrantyUntil?.ToString("yyyy-MM-dd")"></label></div>
+    <label class="field"><span>Notes</span><textarea name="notes" rows="3" maxlength="2000">@a.Notes</textarea></label>
+    <div class="actions"><button class="button primary">Save equipment</button><a class="button" href="@(a.Id == 0 ? "/assets" : $"/assets/{a.Id}")">Cancel</a></div>
+</form></div>

@@ -1,0 +1,85 @@
+@inject CurrentUser Me
+@inject NotificationService Notify
+@inject SettingsService Settings
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Csrf
+@{
+    var path = Context.Request.Path.Value ?? "/";
+    string Current(string href) => (href == "/" ? path == "/" : path.StartsWith(href)) ? "page" : "false";
+    var unread = Notify.Unread(Me.Id);
+    var links = Me.IsAgent
+        ? new List<(string Url, string Icon, string Text)> { ("/", "gauge", "Dashboard"), ("/tickets", "ticket", "Tickets"), ("/board", "columns-3", "Board"), ("/assets", "monitor-smartphone", "Equipment"), ("/kb", "book-open", "Guides"), ("/reports", "chart-column", "Reports") }
+        : new List<(string Url, string Icon, string Text)> { ("/", "house", "Home"), ("/tickets", "ticket", "My tickets"), ("/kb", "book-open", "Guides") };
+    var adminLinks = new List<(string Url, string Icon, string Text)> { ("/admin/users", "users", "People"), ("/admin/settings", "settings", "Settings"), ("/admin/activity", "scroll-text", "Activity log") };
+}
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <partial name="_Head" />
+    <meta name="csrf" content="@Csrf.GetAndStoreTokens(Context).RequestToken">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+    <aside class="rail" id="rail">
+        <a class="brand" href="/"><img src="/icons/icon.svg" alt="" width="30" height="30"><span>Patchbay<small>@Settings.Company</small></span></a>
+        <nav aria-label="Main">
+            @foreach (var l in links)
+            {
+                <a href="@l.Url" aria-current="@Current(l.Url)"><icon name="@l.Icon" />@l.Text</a>
+            }
+            @if (Me.IsAdmin)
+            {
+                <hr>
+                @foreach (var l in adminLinks)
+                {
+                    <a href="@l.Url" aria-current="@Current(l.Url)"><icon name="@l.Icon" />@l.Text</a>
+                }
+            }
+        </nav>
+        <div class="rail-foot">
+            <a class="me" href="/profile"><avatar name="@Me.User.Name" /><span>@Me.User.Name<small>@Labels.Of(Me.User.Role)</small></span></a>
+            <form method="post" asp-antiforgery="true" action="/logout"><button class="icon-button" title="Sign out" aria-label="Sign out"><icon name="log-out" /></button></form>
+        </div>
+    </aside>
+    <div class="backdrop" data-close-rail></div>
+
+    <div class="stage">
+        <header class="top">
+            <button class="icon-button only-small" data-open-rail aria-label="Open menu" aria-controls="rail"><icon name="menu" /></button>
+            <button class="search-button" data-open-search><icon name="search" /><span>Search tickets, guides@(Me.IsAgent ? ", equipment" : "")</span><kbd data-mod-key>Ctrl K</kbd></button>
+            <div class="top-actions">
+                <button class="icon-button" data-theme-toggle aria-label="Switch between light and dark"><icon name="sun-moon" /></button>
+                <div class="menu-wrap">
+                    <button class="icon-button" data-bell aria-label="Notifications" aria-expanded="false"><icon name="bell" /><b class="count" data-unread hidden="@(unread == 0)">@unread</b></button>
+                    <div class="popover bell-list" data-bell-list hidden></div>
+                </div>
+                <a class="button primary" href="/tickets/new"><icon name="plus" /><span>New ticket</span></a>
+            </div>
+        </header>
+        <main id="main" tabindex="-1">@RenderBody()</main>
+    </div>
+
+    <nav class="tabbar" aria-label="Quick links">
+        @foreach (var l in Me.IsAgent ? [links[0], links[1], links[2], links[4]] : links)
+        {
+            <a href="@l.Url" aria-current="@Current(l.Url)"><icon name="@l.Icon" />@l.Text</a>
+        }
+        <button data-open-rail><icon name="menu" />More</button>
+    </nav>
+</div>
+
+<dialog class="palette" data-palette aria-label="Search">
+    <div class="palette-input"><icon name="search" /><input type="search" placeholder="Search or jump to a page" autocomplete="off" aria-label="Search" data-palette-input><button class="icon-button" data-close-dialog aria-label="Close search"><icon name="x" /></button></div>
+    <div class="palette-results" data-palette-results></div>
+    <script type="application/json" data-palette-pages>@Json.Serialize((Me.IsAdmin ? links.Concat(adminLinks) : links).Append(("/tickets/new", "plus", "New ticket")).Append(("/profile", "user", "Your profile")).Select(l => new { url = l.Item1, icon = l.Item2, title = l.Item3 }))</script>
+</dialog>
+
+<div class="toasts" data-toasts role="status" aria-live="polite">
+    @if (TempData["toast"] is string toast)
+    {
+        <div class="toast @(TempData["toast-error"] is true ? "bad" : "")"><icon name="@(TempData["toast-error"] is true ? "circle-alert" : "circle-check")" /><span>@toast</span></div>
+    }
+</div>
+<script src="~/js/app.js" asp-append-version="true" defer></script>
+</body>
+</html>

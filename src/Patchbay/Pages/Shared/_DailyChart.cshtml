@@ -1,0 +1,42 @@
+@model List<DayCount>
+@{
+    // Two lines drawn as plain SVG on the server, so the chart works without a chart library.
+    const double w = 720, h = 220, left = 30, right = 8, top = 10, bottom = 26;
+    var highest = Math.Max(4, Model.Max(d => Math.Max(d.Opened, d.Resolved)));
+    var step = highest <= 8 ? 2 : highest <= 20 ? 5 : highest <= 50 ? 10 : 25;
+    var max = (int)Math.Ceiling(highest / (double)step) * step;
+    double X(int i) => left + i * (w - left - right) / (Model.Count - 1);
+    double Y(double v) => top + (1 - v / max) * (h - top - bottom);
+    string N(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    string Line(Func<DayCount, int> pick) => string.Join(' ', Model.Select((d, i) => $"{N(X(i))},{N(Y(pick(d)))}"));
+    var every = Model.Count <= 8 ? 1 : Model.Count <= 31 ? 7 : 14;
+}
+<div class="chart" data-chart>
+    <ul class="legend"><li><i class="key opened"></i>Raised</li><li><i class="key resolved"></i>Resolved</li></ul>
+    <div class="chart-area">
+        <svg viewBox="0 0 @w @h" role="img" aria-label="Tickets raised and resolved each day. The table below has the numbers.">
+            @for (var v = 0; v <= max; v += step)
+            {
+                <line class="grid" x1="@left" x2="@N(w - right)" y1="@N(Y(v))" y2="@N(Y(v))" />
+                @:<text class="axis" x="@N(left - 8)" y="@N(Y(v) + 4)" text-anchor="end">@v</text>
+            }
+            @for (var i = Model.Count - 1; i >= 0; i -= every)
+            {
+                @:<text class="axis" x="@N(X(i))" y="@N(h - 6)" text-anchor="@(i == Model.Count - 1 ? "end" : "middle")">@Model[i].Day.ToString("d MMM")</text>
+            }
+            <polyline class="line opened" points="@Line(d => d.Opened)" />
+            <polyline class="line resolved" points="@Line(d => d.Resolved)" />
+            <g data-cursor hidden><line class="cursor" y1="@top" y2="@N(h - bottom)" /><circle class="dot opened" r="4.5" /><circle class="dot resolved" r="4.5" /></g>
+            @for (var i = 0; i < Model.Count; i++)
+            {
+                var band = (w - left - right) / (Model.Count - 1);
+                <rect class="hit" x="@N(X(i) - band / 2)" y="0" width="@N(band)" height="@h" data-x="@N(X(i))" data-y1="@N(Y(Model[i].Opened))" data-y2="@N(Y(Model[i].Resolved))" data-day="@Model[i].Day.ToString("ddd d MMM")" data-opened="@Model[i].Opened" data-resolved="@Model[i].Resolved" />
+            }
+        </svg>
+        <div class="tip" data-tip hidden></div>
+    </div>
+    <details><summary>Show as a table</summary>
+        <div class="table-scroll"><table class="table compact"><thead><tr><th>Day</th><th class="num">Raised</th><th class="num">Resolved</th></tr></thead>
+        <tbody>@foreach (var d in Model.AsEnumerable().Reverse()) { <tr><td>@d.Day.ToString("ddd d MMM")</td><td class="num">@d.Opened</td><td class="num">@d.Resolved</td></tr> }</tbody></table></div>
+    </details>
+</div>

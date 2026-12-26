@@ -1,0 +1,13 @@
+@page "/kb/edit/{id:long?}"
+@model Patchbay.Pages.Kb.EditModel
+@{ var a = Model.Article; ViewData["Title"] = a.Id == 0 ? "Write a guide" : "Edit guide"; }
+<div class="narrow"><h1>@ViewData["Title"]</h1><partial name="_Errors" />
+<form method="post" class="stack roomy">
+    <label class="field"><span>Title</span><input name="title" value="@a.Title" required maxlength="150"></label>
+    <label class="field"><span>One-line summary</span><input name="summary" value="@a.Summary" required maxlength="200"></label>
+    <div class="two-fields"><label class="field"><span>Category</span><select name="category">@foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(a.CategoryId == c.Id)">@c.Name</option> }</select></label>
+        <label class="field"><span>Who can read it</span><select name="audience">@foreach (var x in Enum.GetValues<Audience>()) { <option value="@x" selected="@(a.Audience == x)">@Labels.Of(x)</option> }</select></label></div>
+    <label class="field"><span>Guide</span><textarea name="body" rows="16" required>@a.Body</textarea><small>## for a heading, 1. for steps, - for a list, **bold**, `code`</small></label>
+    <div class="actions"><button class="button primary">Save guide</button><a class="button" href="@(a.Id == 0 ? "/kb" : $"/kb/{a.Id}")">Cancel</a><span class="grow"></span>@if (a.Id != 0) { <button class="button danger" type="button" data-open-dialog="delete">Delete</button> }</div>
+</form></div>
+@if (a.Id != 0) { <dialog data-dialog="delete"><form method="post" asp-page-handler="Delete" class="stack"><h2>Delete this guide?</h2><p>You can't undo this.</p><div class="actions"><button class="button danger">Delete guide</button><button class="button" type="button" data-close-dialog>Cancel</button></div></form></dialog> }

@@ -1,0 +1,21 @@
+@model Patchbay.Pages.Admin.Users.EditModel
+@{ var u = Model.Person; }
+<div class="narrow"><a class="back" href="/admin/users"><icon name="arrow-left" />People</a><h1>@(u.Id == 0 ? "Add person" : u.Name)</h1><partial name="_Errors" />
+@if (Model.NewPassword is { } password)
+{
+    <div class="notice good"><icon name="key-round" /><div><h2>Temporary password</h2><p>Give this to @u.Name. It's only shown once, and they'll choose their own when they sign in.</p>
+        <p class="secret"><code data-copy-source>@password</code><button class="button small" type="button" data-copy>Copy</button></p><a class="button" href="/admin/users">Done</a></div></div>
+}
+else
+{
+<form method="post" asp-antiforgery="true" action="@(u.Id == 0 ? "/admin/users/new" : $"/admin/users/{u.Id}")" class="card stack">
+    <label class="field"><span>Name</span><input name="name" value="@u.Name" required maxlength="100"></label>
+    <label class="field"><span>Work email</span><input type="email" name="email" value="@u.Email" required></label>
+    <label class="field"><span>Department</span><input name="department" value="@u.Department" maxlength="60"></label>
+    <fieldset><legend>Role</legend><div class="choices row">@foreach (var (r, hint) in new[] { (Role.Staff, "Raises tickets"), (Role.Agent, "Works on tickets"), (Role.Admin, "Also manages settings") }) { <label class="choice"><input type="radio" name="role" value="@r" checked="@(u.Role == r)"><span>@Labels.Of(r)<small>@hint</small></span></label> }</div></fieldset>
+    @if (u.Id != 0) { <label class="check"><input type="checkbox" name="active" value="true" checked="@u.IsActive"> Can sign in</label> } else { <input type="hidden" name="active" value="true"> }
+    <div class="actions"><button class="button primary">@(u.Id == 0 ? "Add person" : "Save person")</button><a class="button" href="/admin/users">Cancel</a></div>
+</form>
+@if (u.Id != 0) { <form method="post" asp-antiforgery="true" action="/admin/users/@u.Id?handler=Reset" class="card stack"><h2>Forgotten password</h2><p>This signs them out everywhere and gives you a temporary password.</p><div class="actions"><button class="button">Reset password</button></div></form> }
+}
+</div>

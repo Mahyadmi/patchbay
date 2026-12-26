@@ -1,0 +1,6 @@
+@page "/error"
+@model ErrorModel
+@{ Layout = "_Plain"; ViewData["Title"] = Model.Heading; }
+<h1>@Model.Heading</h1>
+<p>@Model.Text</p>
+<a class="button primary" href="/">Go to the start page</a>

@@ -1,0 +1,31 @@
+@page "/tickets/new"
+@model Patchbay.Pages.Tickets.NewModel
+@{ ViewData["Title"] = "New ticket"; }
+<div class="narrow">
+<h1>Raise a ticket</h1>
+<partial name="_Errors" />
+<form method="post" enctype="multipart/form-data" class="stack roomy">
+    @if (Model.Me.IsAgent)
+    {
+        <label class="field"><span>Who is it for?</span><select name="Requester">@foreach (var u in Model.People) { <option value="@u.Id" selected="@(u.Id == (Model.Requester ?? Model.Me.Id))">@u.Name@(u.Department != "" ? $" ({u.Department})" : "")</option> }</select></label>
+    }
+    <label class="field"><span>What's the problem?</span><input name="Title" value="@Model.Title" required maxlength="150" autocomplete="off" placeholder="Printer on the first floor prints blank pages" data-guide-search></label>
+    <div class="guide-hits" data-guide-hits hidden></div>
+    <fieldset><legend>What is it about?</legend>
+        <div class="choices grid">@foreach (var c in Model.Categories) { <label class="choice"><input type="radio" name="Category" value="@c.Id" required checked="@(Model.Category == c.Id)"><icon name="@c.Icon" /><span>@c.Name<small>@c.Hint</small></span></label> }</div>
+    </fieldset>
+    <label class="field"><span>Tell us more</span><textarea name="Description" rows="6" required maxlength="20000" placeholder="What were you doing, and what message did you see?">@Model.Description</textarea></label>
+    <fieldset><legend>Who does it affect?</legend>
+        <div class="choices row">@foreach (var l in Enum.GetValues<Level>()) { <label class="choice"><input type="radio" name="Impact" value="@l" checked="@(Model.Impact == l)"><span>@Labels.Impact(l)</span></label> }</div>
+    </fieldset>
+    <fieldset><legend>Can you still work?</legend>
+        <div class="choices row">@foreach (var l in Enum.GetValues<Level>()) { <label class="choice"><input type="radio" name="Urgency" value="@l" checked="@(Model.Urgency == l)"><span>@Labels.Urgency(l)</span></label> }</div>
+    </fieldset>
+    @if (Model.Assets.Count > 0)
+    {
+        <label class="field"><span>Which equipment? <em>Optional</em></span><select name="Asset"><option value="">Not about a specific item</option>@foreach (var a in Model.Assets) { <option value="@a.Id" selected="@(Model.Asset == a.Id)">@a.Tag, @a.Name@(Model.Me.IsAgent && a.OwnerName is not null ? $" ({a.OwnerName})" : "")</option> }</select></label>
+    }
+    <label class="field drop"><span>Screenshots or files <em>Optional</em></span><input type="file" name="attachments" multiple accept="@string.Join(',', AttachmentStore.Types.Keys)"><small>Up to 5 files, 10 MB each. You can also paste a screenshot.</small></label>
+    <div class="actions"><button class="button primary">Raise ticket</button><a class="button" href="/">Cancel</a></div>
+</form>
+</div>

@@ -1,0 +1,19 @@
+@page "/profile"
+@model ProfileModel
+@{ ViewData["Title"] = "Your profile"; var u = Model.Me.User; }
+<div class="narrow"><h1>Your profile</h1>
+@if (u.MustChangePassword) { <div class="notice"><icon name="key-round" /><div><h2>Choose your own password</h2><p>You're using a temporary one. Change it below to continue.</p></div></div> }
+else
+{
+<form method="post" asp-page-handler="Details" class="card stack"><h2>Details</h2>
+    <label class="field"><span>Name</span><input name="name" value="@u.Name" required maxlength="100"></label>
+    <label class="field"><span>Department</span><input name="department" value="@u.Department" maxlength="60"></label>
+    <p class="muted">@u.Email. Ask an admin to change your email or role.</p>
+    <div class="actions"><button class="button primary">Save profile</button></div></form>
+}
+<form method="post" asp-page-handler="Password" class="card stack"><h2>Password</h2>
+    <label class="field"><span>Current password</span><input type="password" name="current" required autocomplete="current-password"></label>
+    <label class="field"><span>New password</span><input type="password" name="password" required minlength="10" autocomplete="new-password"><small>At least 10 characters</small></label>
+    <label class="field"><span>New password again</span><input type="password" name="again" required minlength="10" autocomplete="new-password"></label>
+    <div class="actions"><button class="button primary">Change password</button></div></form>
+</div>

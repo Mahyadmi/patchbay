@@ -1,0 +1,14 @@
+@page "/kb/{id:long}"
+@model Patchbay.Pages.Kb.ArticleModel
+@{ var a = Model.Article; ViewData["Title"] = a.Title; }
+<article class="narrow guide">
+    <a class="back" href="/kb"><icon name="arrow-left" />Guides</a>
+    <div class="page-head"><h1>@a.Title</h1>@if (Model.Me.IsAgent) { <a class="button" href="/kb/edit/@a.Id"><icon name="pencil" />Edit</a> }</div>
+    <p class="lead">@a.Summary</p>
+    @if (a.Audience == Audience.ItTeam) { <p><span class="tag"><icon name="lock" />IT team only</span></p> }
+    <div class="prose">@Markdown.Render(a.Body)</div>
+    <p class="muted">Updated by @a.AuthorName, <when utc="a.UpdatedAt" /></p>
+    <form method="post" asp-page-handler="Vote" class="vote"><strong>Did this help?</strong>
+        <button class="button small" name="helpful" value="true"><icon name="thumbs-up" />Yes (@a.Helpful)</button><button class="button small" name="helpful" value="false"><icon name="thumbs-down" />No (@a.NotHelpful)</button>
+        <a href="/tickets/new?category=@a.CategoryId">Still stuck? Raise a ticket</a></form>
+</article>

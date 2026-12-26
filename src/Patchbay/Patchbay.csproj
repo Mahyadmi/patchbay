@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Lets the app start on a newer .NET if .NET 10 itself is not installed. -->
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="storage/**" />
+    <Using Include="Patchbay.Data" />
+    <Using Include="Patchbay.Domain" />
+    <Using Include="Patchbay.Services" />
+  </ItemGroup>
+</Project>

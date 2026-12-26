@@ -1,0 +1,4 @@
+@page "/admin/users/new"
+@model Patchbay.Pages.Admin.Users.EditModel
+@{ ViewData["Title"] = Model.Person.Id == 0 ? "Add person" : Model.Person.Name; }
+<partial name="_UserForm" />

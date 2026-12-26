@@ -1,0 +1,7 @@
+@page "/notifications"
+@model NotificationsModel
+@{ ViewData["Title"] = "Notifications"; }
+<div class="narrow"><div class="page-head"><h1>Notifications</h1>@if (Model.Items.Any(n => !n.IsRead)) { <form method="post"><button class="button">Mark all as read</button></form> }</div>
+@if (Model.Items.Count == 0) { <p class="empty">Nothing yet. You'll hear here when a ticket changes.</p> }
+else { <ul class="rows">@foreach (var n in Model.Items) { <li><a href="@n.Url" class="@(n.IsRead ? "" : "unread")"><span class="grow">@n.Text</span><small class="muted nowrap"><when utc="n.CreatedAt" /></small></a></li> }</ul> }
+</div>

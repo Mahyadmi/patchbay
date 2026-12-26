@@ -1,0 +1,17 @@
+@page "/kb"
+@model Patchbay.Pages.Kb.IndexModel
+@{ ViewData["Title"] = "Guides"; }
+<div class="page-head"><h1>Guides</h1>@if (Model.Me.IsAgent) { <a class="button primary" href="/kb/edit"><icon name="plus" />Write a guide</a> }</div>
+<form class="filters" method="get" data-auto-submit>
+    <label class="search-field"><icon name="search" /><input type="search" name="q" value="@Model.Q" placeholder="Search guides" aria-label="Search guides"></label>
+    <select name="category" aria-label="Category"><option value="">Any category</option>@foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(Model.Category == c.Id)">@c.Name</option> }</select>
+    <noscript><button class="button">Search</button></noscript>
+</form>
+@if (Model.Items.Count == 0)
+{
+    <div class="empty big"><p>No guide matches.</p><a class="button primary" href="/tickets/new">Raise a ticket instead</a></div>
+}
+else
+{
+    <ul class="rows wide-rows">@foreach (var a in Model.Items) { <li><a href="/kb/@a.Id"><icon name="@a.CategoryIcon" /><span class="grow"><strong>@a.Title</strong><small>@a.Summary</small></span>@if (a.Audience == Audience.ItTeam) { <span class="tag"><icon name="lock" />IT team only</span> }<small class="muted nowrap">@a.Views views</small></a></li> }</ul>
+}

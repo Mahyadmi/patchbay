@@ -1,0 +1,11 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = Model.Me.IsAgent ? "Dashboard" : "Home"; }
+@if (Model.Me.IsAgent)
+{
+    <partial name="_AgentHome" />
+}
+else
+{
+    <partial name="_StaffHome" />
+}

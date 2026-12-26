@@ -1,0 +1,77 @@
+@page "/tickets"
+@model Patchbay.Pages.Tickets.IndexModel
+@{ ViewData["Title"] = Model.Me.IsAgent ? "Tickets" : "My tickets"; var f = Model.Filter; }
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    @if (Model.Me.IsAgent) { <a class="button" href="/export/tickets.csv?@Model.Link()"><icon name="download" />Download CSV</a> }
+</div>
+<nav class="tabs" aria-label="Ticket views">
+    @foreach (var (key, text) in Model.Views) { <a href="/tickets?@Model.Link(view: key)" aria-current="@(f.View == key ? "page" : "false")">@text</a> }
+</nav>
+<form class="filters" method="get" data-auto-submit>
+    <input type="hidden" name="view" value="@f.View">
+    <label class="search-field"><icon name="search" /><input type="search" name="q" value="@f.Q" placeholder="Title, person or T-number" aria-label="Search tickets"></label>
+    <select name="priority" aria-label="Priority"><option value="">Any priority</option>@foreach (var p in Enum.GetValues<Priority>().Reverse()) { <option value="@p" selected="@(f.Priority == p)">@p</option> }</select>
+    <select name="category" aria-label="Category"><option value="">Any category</option>@foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(f.Category == c.Id)">@c.Name</option> }</select>
+    @if (Model.Me.IsAgent)
+    {
+        <select name="assignee" aria-label="Owner"><option value="">Any owner</option>@foreach (var a in Model.Agents) { <option value="@a.Id" selected="@(f.Assignee == a.Id)">@a.Name</option> }</select>
+        <select name="tag" aria-label="Tag"><option value="">Any tag</option>@foreach (var t in Model.Tags) { <option selected="@(f.Tag == t)">@t</option> }</select>
+    }
+    <select name="sort" aria-label="Sort by">@foreach (var (v, t) in new[] { ("due", "Deadline"), ("priority", "Priority"), ("newest", "Newest"), ("updated", "Last updated") }) { <option value="@v" selected="@(f.Sort == v)">Sort: @t</option> }</select>
+    <noscript><button class="button">Apply</button></noscript>
+    @if (Model.HasFilters) { <a class="text-button" href="/tickets?view=@f.View">Clear filters</a> }
+</form>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="empty big">
+        <p>@(Model.HasFilters ? "No tickets match these filters." : f.View == "overdue" ? "Nothing is overdue." : "There are no tickets here.")</p>
+        @if (Model.HasFilters) { <a class="button" href="/tickets?view=@f.View">Clear filters</a> } else if (!Model.Me.IsAgent) { <a class="button primary" href="/tickets/new">Raise a ticket</a> }
+    </div>
+}
+else
+{
+    <form method="post" asp-page-handler="Bulk" data-bulk>
+        @foreach (var pair in Model.Link(page: f.P).Split('&')) { var kv = pair.Split('=', 2); <input type="hidden" name="@kv[0]" value="@Uri.UnescapeDataString(kv[1])"> }
+        <div class="table-card">
+        <table class="table tickets">
+            <thead><tr>
+                @if (Model.Me.IsAgent) { <th class="pick"><input type="checkbox" data-pick-all aria-label="Select every ticket on this page"></th> }
+                <th>Ticket</th><th>Priority</th><th>Status</th><th>Target</th>@if (Model.Me.IsAgent) { <th>Owner</th> }<th>Updated</th>
+            </tr></thead>
+            <tbody>
+            @foreach (var t in Model.Items)
+            {
+                <tr>
+                    @if (Model.Me.IsAgent) { <td class="pick"><input type="checkbox" name="ids" value="@t.Id" aria-label="Select @t.Ref"></td> }
+                    <td class="main"><a href="/tickets/@t.Id">@t.Title</a><small>@t.Ref in @t.CategoryName@(Model.Me.IsAgent ? $", from {t.RequesterName}" : "")</small></td>
+                    <td><priority-badge value="@t.Priority" /></td>
+                    <td><status-badge value="@t.Status" /></td>
+                    <td><sla-badge ticket="t" /></td>
+                    @if (Model.Me.IsAgent) { <td class="owner">@if (t.AssigneeName is null) { <span class="muted">Nobody yet</span> } else { <avatar name="@t.AssigneeName" /><span>@t.AssigneeName</span> }</td> }
+                    <td class="muted nowrap"><when utc="t.UpdatedAt" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+        @if (Model.Me.IsAgent)
+        {
+            <div class="bulk" data-bulk-bar hidden>
+                <strong data-bulk-count></strong>
+                <select name="assignee" aria-label="New owner"><option value="@Model.Me.Id">Me</option>@foreach (var a in Model.Agents.Where(a => a.Id != Model.Me.Id)) { <option value="@a.Id">@a.Name</option> }</select>
+                <button class="button small" name="action" value="assign">Assign</button>
+                <span class="divider"></span>
+                <input name="resolution" placeholder="How was it fixed?" aria-label="How was it fixed?" maxlength="500">
+                <button class="button small" name="action" value="resolve">Resolve</button>
+                <button class="button small" name="action" value="close">Close</button>
+            </div>
+        }
+    </form>
+    <div class="pager">
+        <span>@((Math.Max(1, f.P) - 1) * TicketService.PageSize + 1) to @((Math.Max(1, f.P) - 1) * TicketService.PageSize + Model.Items.Count) of @Model.Total</span>
+        @if (f.P > 1) { <a class="button small" href="/tickets?@Model.Link(page: f.P - 1)">Previous</a> }
+        @if (f.P < Model.Pages) { <a class="button small" href="/tickets?@Model.Link(page: Math.Max(1, f.P) + 1)">Next</a> }
+    </div>
+}

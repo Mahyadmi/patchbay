@@ -1,0 +1,29 @@
+@page "/assets"
+@model Patchbay.Pages.Assets.IndexModel
+@{ ViewData["Title"] = "Equipment"; var f = Model.Filter; }
+<div class="page-head"><div><h1>Equipment</h1><p>@Model.Items.Count @(Model.Items.Count == 1 ? "item" : "items")</p></div>
+    <div class="actions"><a class="button" href="/export/assets.csv"><icon name="download" />Download CSV</a><a class="button primary" href="/assets/edit"><icon name="plus" />Add equipment</a></div></div>
+<form class="filters" method="get" data-auto-submit>
+    <label class="search-field"><icon name="search" /><input type="search" name="q" value="@f.Q" placeholder="Tag, serial, person or place" aria-label="Search equipment"></label>
+    <select name="kind" aria-label="Type"><option value="">Any type</option>@foreach (var k in Enum.GetValues<AssetKind>()) { <option value="@k" selected="@(f.Kind == k)">@Labels.Of(k)</option> }</select>
+    <select name="status" aria-label="Status"><option value="">Any status</option>@foreach (var s in Enum.GetValues<AssetStatus>()) { <option value="@s" selected="@(f.Status == s)">@Labels.Of(s)</option> }</select>
+    <label class="check"><input type="checkbox" name="expiring" value="true" checked="@f.Expiring"> Warranty ends within 90 days</label>
+    <noscript><button class="button">Apply</button></noscript>
+</form>
+@if (Model.Items.Count == 0)
+{
+    <div class="empty big"><p>No equipment matches.</p><a class="button" href="/assets">Show everything</a></div>
+}
+else
+{
+    <div class="table-card"><table class="table assets"><thead><tr><th>Item</th><th>Status</th><th>With</th><th>Serial</th><th>Warranty</th><th class="num">Open tickets</th></tr></thead><tbody>
+    @foreach (var a in Model.Items)
+    {
+        <tr><td class="main with-icon"><icon name="@AssetIcons.Of(a.Kind)" /><div><a href="/assets/@a.Id">@a.Name</a><small>@a.Tag</small></div></td>
+            <td><span class="status asset-@a.Status.ToString().ToLowerInvariant()">@Labels.Of(a.Status)</span></td>
+            <td>@(a.OwnerName ?? a.Location)</td><td class="muted">@a.Serial</td>
+            <td class="nowrap">@if (a.WarrantyUntil is { } w) { <span class="@(w < Model.Today ? "muted" : "")">@(w < Model.Today ? "Ended " : "")@w.ToString("d MMM yyyy")</span> }</td>
+            <td class="num">@(a.OpenTickets == 0 ? "" : a.OpenTickets)</td></tr>
+    }
+    </tbody></table></div>
+}
