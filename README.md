@@ -96,6 +96,16 @@ The script sends the token as `Authorization: Bearer ...`:
 
 Only the IT team can add tags, so staff can't approve their own requests. The token only works on these four addresses. See `Automation.cs`.
 
+## Start a ticket from another tool
+
+A link can open the new-ticket form already filled in. My email safety checker, [Second Look](https://mahyad.uk/second-look/), uses this to turn a suspicious email into a ticket:
+
+```
+/tickets/new#ticket&title=...&details=...&category=Security&impact=Low&urgency=High
+```
+
+Everything after the `#` stays in the browser. It is never sent to the server or written to its logs, and it survives signing in. The form says that a link filled it in, and nothing is saved until a person raises the ticket.
+
 ## Security
 
 - Passwords are hashed with ASP.NET Core's PBKDF2 hasher. An account locks for 15 minutes after 5 wrong passwords.

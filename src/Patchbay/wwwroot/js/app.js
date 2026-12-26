@@ -89,6 +89,35 @@ if (composer) {
   });
 }
 
+// ---------- A new ticket started in another tool ----------
+// The other tool puts the text after the # in the link. Browsers never send that part to a
+// server, so nothing leaves the page until someone reads the form and raises the ticket.
+const handover = {
+  get: () => { try { return sessionStorage.getItem('new-ticket'); } catch { return null; } },
+  set: v => { try { v ? sessionStorage.setItem('new-ticket', v) : sessionStorage.removeItem('new-ticket'); } catch { /* blocked */ } }
+};
+let started = null;
+if (location.hash.startsWith('#ticket&')) {
+  started = location.hash.slice(8);
+  handover.set(started); // Kept in this tab in case the person has to sign in first.
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const newTicket = $('[data-new-ticket]');
+if (newTicket && (started ??= handover.get())) {
+  handover.set(null);
+  const given = new URLSearchParams(started), pick = (name, test) => { const r = $$(`[name=${name}]`, newTicket).find(test); if (r) r.checked = true; };
+  const title = $('[name=Title]', newTicket), details = $('[name=Description]', newTicket);
+  if (!title.value && !details.value) {
+    title.value = (given.get('title') ?? '').slice(0, title.maxLength);
+    details.value = (given.get('details') ?? '').slice(0, details.maxLength);
+    pick('Category', r => r.dataset.name === given.get('category'));
+    pick('Impact', r => r.value === given.get('impact'));
+    pick('Urgency', r => r.value === given.get('urgency'));
+    $('[data-prefilled]').hidden = false;
+    newTicket.dataset.filled = 'true';
+  }
+}
+
 // ---------- Suggest guides while someone describes a problem ----------
 const guideInput = $('[data-guide-search]'), guideHits = $('[data-guide-hits]');
 if (guideInput) {
@@ -100,7 +129,8 @@ if (guideInput) {
       ...hits.map(h => el('a', { href: h.url, target: '_blank', rel: 'noopener', innerHTML: icon('book-open') }, el('span', {}, el('strong', { textContent: h.title }), el('small', { textContent: h.summary })))));
   }, 250);
   guideInput.addEventListener('input', look);
-  if (guideInput.value) look();
+  // Text that a link filled in stays on the page until the person types or raises the ticket.
+  if (guideInput.value && !newTicket?.dataset.filled) look();
 }
 
 // ---------- Ticket list: select several ----------

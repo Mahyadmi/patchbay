@@ -129,6 +129,19 @@ public sealed class WebTests
         }
     }
 
+    [Test] public async Task A_ticket_link_from_another_tool_survives_sign_in()
+    {
+        await Start();
+        var http = Browser();
+        var login = (await http.GetAsync("/tickets/new")).Headers.Location!.PathAndQuery;
+        var signedIn = await Post(http, login, login, new() { ["Email"] = DemoData.AgentEmail, ["Password"] = DemoData.Password });
+        Check.Equal("/tickets/new", signedIn.Headers.Location!.ToString());
+        var page = await http.GetStringAsync("/tickets/new");
+        // app.js fills in the form through these, so a rename must not break it quietly.
+        foreach (var hook in new[] { "data-new-ticket", "data-prefilled hidden", "data-name=\"Security\"", "name=\"Impact\" value=\"Low\"", "name=\"Urgency\" value=\"High\"" })
+            Check.True(page.Contains(hook), hook);
+    }
+
     [Test] public async Task Staff_are_kept_out_of_team_pages()
     {
         var http = await SignedIn(DemoData.StaffEmail);
